@@ -60,6 +60,9 @@ jobs:
         os: [ubuntu-latest]
         python: ['3.11', '3.12', '3.13', '3.14', '3.15']
         include:
+          - os: ubuntu-latest
+            python: '3.13'
+            coverage: true
           - os: windows-latest
             python: '3.13'
     env:
@@ -83,11 +86,11 @@ jobs:
           path: ${{ runner.os == 'Windows' && '~\AppData\Local\ms-playwright' || '~/.cache/ms-playwright' }}
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install browser
-        run: uv run --no-sync playwright install --with-deps --only-shell chromium
+        run: uv run --no-sync playwright install ${{ runner.os == 'Linux' && '--with-deps' || '' }} --only-shell chromium
       - name: Run tests
-        run: uv run --no-sync pytest -n auto --dist loadscope --cov --cov-report=term
+        run: uv run --no-sync pytest -n auto --dist loadscope ${{ matrix.coverage && '--cov --cov-report=term' || '' }}
       - name: Report coverage
-        if: runner.os == 'Linux' && matrix.python == '3.13'
+        if: matrix.coverage
         run: uv run --no-sync coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
   minimal:
@@ -154,6 +157,14 @@ jobs:
           for name in ("mkdocs", "playwright", "pypdf", "beautifulsoup4", "lxml", "jinja2", "tinycss2"):
               print(name, metadata.version(name))
           PY
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(uv run --no-sync python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
+      - name: Cache browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       - name: Install browser
         run: uv run --no-sync playwright install --with-deps --only-shell chromium
       - name: Run tests
