@@ -46,7 +46,7 @@ Other themes are supported on a best-effort basis: their navigation is hidden by
 How diagrams, mathematics and images are printed, with the configuration of this documentation (each page has a PDF document):
 
 - [Diagrams](content/diagrams.md), drawn by [Mermaid](https://mermaid.js.org/);
-- [Mathematics](content/mathematics.md), typeset by [MathJax](https://www.mathjax.org/) and [KaTeX](https://katex.org/);
+- [Mathematics](content/mathematics.md), typeset by [MathJax](https://www.mathjax.org/) (or [KaTeX](https://katex.org/));
 - [Multimedia](content/multimedia.md): images, in various formats.
 
 ## Recipes

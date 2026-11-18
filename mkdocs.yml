@@ -84,8 +84,6 @@ plugins:
         'samples/diagrams.md': 'examples/content/diagrams.md'
         'samples/mathematics.md': 'examples/content/mathematics.md'
         'samples/multimedia.md': 'examples/content/multimedia.md'
-  - minify:
-      minify_html: true
   - social:
       cards_layout_options:
         background_color: '#EA2027'
@@ -154,11 +152,7 @@ markdown_extensions:
 
 extra_css:
   - assets/stylesheets/custom.css
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/katex.min.css
 
 extra_javascript:
-  - assets/scripts/katex.js
   - assets/scripts/mathjax.js
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/katex.min.js
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/contrib/auto-render.min.js
   - https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.min.js
