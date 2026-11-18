@@ -30,6 +30,8 @@ Tasks are run by [mise](https://mise.jdx.dev/) (`mise.toml`; `mise tasks` lists 
 arguments go to the command (e.g. `mise run test -m "not browser"`). `mise install` installs the other
 tools (actionlint) at the versions of `mise.lock`, released a day ago or more (`minimum_release_age`):
 `mise lock --bump` updates them.
+uv leaves out Python packages uploaded in the last 24 hours (`exclude-newer` in `pyproject.toml`): a
+release from today can't be added until tomorrow.
 
 | Task | Command |
 |---|---|

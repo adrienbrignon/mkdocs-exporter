@@ -78,6 +78,7 @@ docs = [
 
 [tool.uv]
 default-groups = ["dev", "docs"]
+exclude-newer = "24 hours"
 
 [tool.hatch.build.targets.wheel]
 packages = ["mkdocs_exporter"]
