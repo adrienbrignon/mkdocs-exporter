@@ -63,7 +63,7 @@ plugins:
             members_order: source
   - search:
       lang: en
-  - awesome-pages
+  - awesome-nav
   - macros:
       include_dir: .
       modules:
