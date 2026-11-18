@@ -9,3 +9,35 @@
   <strong>Version 7</strong> is out: upgrading from v6? Read the
   <a href="{{ 'how-to/migrating-to-v7/' | url }}">migration guide</a>.
 {% endblock %}
+
+{% block content %}
+  {{ super() }}
+  {% if page and page.content and 'class="arithmatex"' in page.content %}
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath: [['\\(', '\\)']],
+          displayMath: [['\\[', '\\]']],
+          processEscapes: true,
+          processEnvironments: true
+        },
+        options: {
+          enableMenu: false,
+          ignoreHtmlClass: '.*|',
+          enableEnrichment: false,
+          processHtmlClass: 'arithmatex',
+          menuOptions: {
+            settings: {
+              enrich: false,
+              collapsible: false,
+              speech: false,
+              braille: false,
+              assistiveMml: false
+            }
+          }
+        }
+      };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.min.js"></script>
+  {% endif %}
+{% endblock %}
