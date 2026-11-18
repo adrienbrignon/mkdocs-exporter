@@ -1149,18 +1149,6 @@ wheels = [
 ]
 
 [[package]]
-name = "mdx-truly-sane-lists"
-version = "1.3"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "markdown" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/e6/27/16456314311abac2cedef4527679924e80ac4de19dd926699c1b261e0b9b/mdx_truly_sane_lists-1.3.tar.gz", hash = "sha256:b661022df7520a1e113af7c355c62216b384c867e4f59fb8ee7ad511e6e77f45", size = 5359, upload-time = "2022-07-19T13:42:45.153Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3a/9e/dcd1027f7fd193aed152e01c6651a197c36b858f2cd1425ad04cb31a34fc/mdx_truly_sane_lists-1.3-py3-none-any.whl", hash = "sha256:b9546a4c40ff8f1ab692f77cee4b6bfe8ddf9cccf23f0a24e71f3716fe290a37", size = 6071, upload-time = "2022-07-19T13:42:43.375Z" },
-]
-
-[[package]]
 name = "mergedeep"
 version = "1.3.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1250,7 +1238,6 @@ dev = [
     { name = "zensical" },
 ]
 docs = [
-    { name = "mdx-truly-sane-lists" },
     { name = "mkdocs-awesome-nav" },
     { name = "mkdocs-git-committers-plugin-2" },
     { name = "mkdocs-git-revision-date-localized-plugin" },
@@ -1287,7 +1274,6 @@ dev = [
     { name = "zensical", specifier = ">=0.1.1" },
 ]
 docs = [
-    { name = "mdx-truly-sane-lists", specifier = ">=1.3" },
     { name = "mkdocs-awesome-nav", specifier = ">=3.3" },
     { name = "mkdocs-git-committers-plugin-2", specifier = ">=2.5" },
     { name = "mkdocs-git-revision-date-localized-plugin", specifier = ">=1.4" },

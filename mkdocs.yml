@@ -53,7 +53,6 @@ plugins:
         python:
           inventories:
             - https://docs.python.org/3/objects.inv
-            - https://installer.readthedocs.io/en/stable/objects.inv
           options:
             show_bases: false
             show_source: false
@@ -147,9 +146,6 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
-  - mdx_truly_sane_lists:
-      truly_sane: true
-      nested_indent: 2
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
