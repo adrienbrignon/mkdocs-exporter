@@ -26,23 +26,28 @@ pages like the plugin does. It refuses websites built by MkDocs or ProperDocs (t
 
 ## Commands
 
+Tasks are run by [mise](https://mise.jdx.dev/) (`mise.toml`; `mise tasks` lists them), around uv: extra
+arguments go to the command (e.g. `mise run test -m "not browser"`). `mise install` installs the other
+tools (actionlint).
+
 | Task | Command |
 |---|---|
-| Install dependencies | `uv sync` |
-| Install the browser | `uv run playwright install --only-shell chromium` (add `--with-deps` on a fresh Linux/CI machine; needs root) |
-| Lint | `uv run ruff check` |
-| Format | `uv run ruff format` |
-| Type check | `uv run mypy` |
-| Lint workflows | `actionlint` (installed by `mise install`, see `mise.toml`) |
-| Tests | `uv run pytest -n auto --dist loadscope` (in parallel: about 30 s instead of 130 s; `-m "not browser"` to skip the end-to-end tests; `--cov` for coverage, which fails under 85 % without them) |
+| Install dependencies | `mise run install` (`uv sync`) |
+| Install the browser | `mise run browser` (`uv run playwright install --only-shell chromium`; add `--with-deps` on a fresh Linux/CI machine, as root) |
+| Lint the code and the workflows | `mise run lint` (`uv run ruff format --check`, `actionlint`, `uv run ruff check`) |
+| Format | `mise run format` (`uv run ruff check --fix`, `uv run ruff format`) |
+| Type check | `mise run typecheck` (`uv run mypy`) |
+| Tests | `mise run test` (`uv run pytest -n auto --dist loadscope`: about 30 s instead of 130 s; `-m "not browser"` to skip the end-to-end tests; `--cov` for coverage, which fails under 85 % without them) |
+| Lint, type check and test | `mise run check` |
 | Tests on ProperDocs | `MKDOCS_EXPORTER_TEST_PROPERDOCS=1 uv run --with properdocs --with properdocs-theme-mkdocs --with properdocs-theme-readthedocs pytest` |
-| Build / serve the documentation | `make build` / `make serve`, with ProperDocs (`PDF=false` or `BOOKS=false` to speed things up) |
-| Build the examples (documents and previews) | `make examples` (needs `pdftoppm`, from Poppler) |
-| Build distributions | `uv build` |
+| Build / serve the documentation | `mise run docs:build` / `mise run docs:serve`, with ProperDocs (`PDF=false` or `BOOKS=false` to speed things up) |
+| Build the examples (documents and previews) | `mise run examples` (needs `pdftoppm`, from Poppler) |
+| Build distributions | `mise run dist` (`uv build`) |
 
 Set `NO_MKDOCS_2_WARNING=1` to silence the end-of-life banner Material for MkDocs prints on every build.
 
-Before considering a change done, run the linter, the formatter check, the type checker and the tests.
+Before considering a change done, run the linter, the formatter check, the type checker and the tests
+(`mise run check`).
 
 ## Repository layout
 
@@ -78,7 +83,7 @@ Before considering a change done, run the linter, the formatter check, the type 
 | `mkdocs_exporter/formats/pdf/buttons/` | Button callables (`download`, `book`) referenced from users' `mkdocs.yml` via `!!python/name:` |
 | `tests/unit/`, `tests/integration/` | Unit tests; end-to-end tests building `tests/fixtures/site` (marker `browser`) |
 | `docs/`, `mkdocs.yml`, `resources/`, `macros/`, `overrides/` | This project's own documentation site (it dogfoods the plugin) |
-| `examples/` | Example projects shown by the documentation: `base.yml` and `content/` (the *Field Guide* website) are shared, each folder with a `mkdocs.yml` is a project. `build.py` builds them: `make examples` renders the previews of `docs/assets/images/examples/`, and the documentation's build publishes their documents (`macros/__init__.py`) |
+| `examples/` | Example projects shown by the documentation: `base.yml` and `content/` (the *Field Guide* website) are shared, each folder with a `mkdocs.yml` is a project. `build.py` builds them: `mise run examples` renders the previews of `docs/assets/images/examples/`, and the documentation's build publishes their documents (`macros/__init__.py`) |
 
 ## How it works
 
@@ -203,7 +208,7 @@ Design decisions backed by measurements (don't revert them without measuring aga
 - `tests/integration/test_standalone.py` builds the fixture with Zensical (a dev dependency; skipped when
   missing) and runs the command in-process (`click.testing.CliRunner`).
 - The example projects (`examples/`) are built by `tests/integration/test_examples.py`, which checks what the
-  documentation says each one does: a new project needs a test, and `make examples` to refresh its previews.
+  documentation says each one does: a new project needs a test, and `mise run examples` to refresh its previews.
 - Inspect output with `site.pdf(path)` (`tests/support/pdf.py`): text per page, links, outline, metadata,
   images. Never compare PDF bytes (pypdf output isn't deterministic).
 - A known, unfixed bug gets a test marked `@pytest.mark.xfail(reason="#N: ...")`; xfail is strict, so the
