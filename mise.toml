@@ -1,3 +1,7 @@
+[settings]
+lockfile = true
+minimum_release_age = "24h"
+
 [tools]
 actionlint = "latest"
 

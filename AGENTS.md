@@ -28,7 +28,8 @@ pages like the plugin does. It refuses websites built by MkDocs or ProperDocs (t
 
 Tasks are run by [mise](https://mise.jdx.dev/) (`mise.toml`; `mise tasks` lists them), around uv: extra
 arguments go to the command (e.g. `mise run test -m "not browser"`). `mise install` installs the other
-tools (actionlint).
+tools (actionlint) at the versions of `mise.lock`, released a day ago or more (`minimum_release_age`):
+`mise lock --bump` updates them.
 
 | Task | Command |
 |---|---|
