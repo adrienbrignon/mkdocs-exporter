@@ -80,5 +80,34 @@ Pages are exported like with MkDocs:
 
 - Buttons of `zensical.toml` can't call Python functions, TOML having no `!!python/name:`: use built-in buttons (`preset`), or `mkdocs.yml`. A button whose function can't be imported is left out, with a warning: run `PYTHONPATH=. mkdocs-exporter build` when its module is next to the configuration. Functions get the page the command read (`title`, `url`, `meta`, `formats`, `file.src_uri`), not MkDocs' page.
 - Websites being served aren't exported.
-- Cover templates don't get MkDocs' objects (e.g. `page.toc`, `navigation`), nor the variables of the macros plugin.
+- Cover templates don't get MkDocs' objects (e.g. `page.toc`, `navigation`), nor the variables of the macros plugin (see [Dates and versions on covers](#dates-and-versions-on-covers)).
 - Websites built by MkDocs or ProperDocs are refused: list the plugin in `plugins`, it exports documents while they are built.
+
+## Dates and versions on covers
+
+Values that change with each build, like a date or a version, can be read from environment variables with `!ENV`, in the `extra` section of `mkdocs.yml` (`zensical.toml` can't read environment variables):
+
+{% raw %}
+=== "`mkdocs.yml`"
+
+    ```yaml
+    extra:
+      pdf_date: !ENV [PDF_DATE, ""]
+      pdf_version: !ENV [PDF_VERSION, dev]
+    ```
+
+=== "`covers/front.html.j2`"
+
+    ```html
+    <p>Version {{ extra.pdf_version }}, {{ extra.pdf_date }}</p>
+    ```
+{% endraw %}
+
+The command reads them when it exports the website:
+
+```bash
+zensical build
+PDF_DATE=$(date +%F) PDF_VERSION=$(git describe --tags --always) mkdocs-exporter build
+```
+
+Values that look like numbers are read as numbers, like other YAML values: `1.10` is printed as `1.1`, unlike `v1.10`.
