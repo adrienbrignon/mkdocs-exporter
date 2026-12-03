@@ -186,7 +186,7 @@ def test_front_matter_and_meta_files(website: Website) -> None:
 @pytest.mark.parametrize("minify", [False, True])
 def test_zensical_toml(tmp_path: Path, minify: bool) -> None:
     """Without `nav`, documents follow the navigation of the built pages (minified or
-    not: unquoted attributes)."""
+    not: unquoted attributes), titled like in the navigation."""
 
     website = Website(tmp_path / "project", config="zensical.toml")
     website.write(
@@ -196,6 +196,10 @@ def test_zensical_toml(tmp_path: Path, minify: bool) -> None:
         f"[project.plugins.minify]\nminify_html = {str(minify).lower()}\n\n"
         "[project.plugins.exporter.formats.pdf]\n"
         "books = [{ output = 'book.pdf', covers = 'none' }]\n",
+    )
+    website.write(
+        "docs/reference.md",
+        "---\ntitle: Short reference\n---\n\n# Reference\n\nPlain reference page.\n",
     )
     website.build()
     result = website.export()
@@ -212,8 +216,9 @@ def test_zensical_toml(tmp_path: Path, minify: bool) -> None:
     ]
     outline = website.pdf("book.pdf").outline
 
-    assert [item.title for item in outline] == ["Home", "Reference", "Guide"]
+    assert [item.title for item in outline] == ["Home", "Short reference", "Guide"]
     assert [item.title for item in outline[2].children] == ["Advanced", "Introduction"]
+    assert website.pdf("reference.pdf").metadata["/Title"] == "Short reference"
 
 
 def test_websites_built_by_mkdocs_are_refused(website: Website) -> None:
