@@ -221,6 +221,51 @@ def test_zensical_toml(tmp_path: Path, minify: bool) -> None:
     assert website.pdf("reference.pdf").metadata["/Title"] == "Short reference"
 
 
+@pytest.mark.parametrize(
+    ("config", "front_matter", "outline"),
+    [
+        # Between pages the search index knows, outside of sections.
+        ("", "---\nsearch:\n  exclude: true\n---\n\n", ["Home", "Reference", "Guide"]),
+        # Zensical writes an empty index: books have no sections.
+        (
+            "[project.plugins.search]\nenabled = false\n\n",
+            "",
+            ["Home", "Reference", "Advanced", "Introduction"],
+        ),
+    ],
+    ids=["excluded", "disabled"],
+)
+def test_pages_missing_from_the_search_index(
+    tmp_path: Path, config: str, front_matter: str, outline: list[str]
+) -> None:
+    """Pages excluded from search, or all of them when search is disabled, are
+    exported, and books don't stop before them."""
+
+    website = Website(tmp_path / "project", config="zensical.toml")
+    website.write(
+        "zensical.toml",
+        "[project]\nsite_name = 'Fixture'\nuse_directory_urls = false\n\n"
+        f"{config}[project.plugins.exporter.formats.pdf]\n"
+        "books = [{ output = 'book.pdf', covers = 'none' }]\n",
+    )
+    website.write(
+        "docs/reference.md", f"{front_matter}# Reference\n\nPlain reference page.\n"
+    )
+    website.build()
+    result = website.export()
+
+    assert result.exit_code == 0, result.output
+    assert "Unknown generator" not in result.output
+    assert website.pdfs() == [
+        "book.pdf",
+        "guide/advanced.pdf",
+        "guide/intro.pdf",
+        "index.pdf",
+        "reference.pdf",
+    ]
+    assert [item.title for item in website.pdf("book.pdf").outline] == outline
+
+
 def test_websites_built_by_mkdocs_are_refused(website: Website) -> None:
     website.write("mkdocs.yml", (FIXTURE / "mkdocs.yml").read_text(encoding="utf-8"))
     website.build("mkdocs")

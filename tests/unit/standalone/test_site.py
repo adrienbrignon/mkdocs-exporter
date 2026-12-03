@@ -151,18 +151,29 @@ def test_websites_built_by_mkdocs_are_refused() -> None:
     site._check_generator([built])
 
 
+def built_html(heading: str, head: str = "") -> str:
+    """A built page, starting with a heading (with its permalink, like Zensical's)."""
+
+    return (
+        f"<html><head>{head}</head><body><h1 id=h>{heading}"
+        "<a class=headerlink href=#h>¶</a></h1></body></html>"
+    )
+
+
 def test_pages_of_a_built_website(tmp_path: Path, exporter_logs) -> None:
     project = load(write(tmp_path / "zensical.toml", "[project]\nsite_name = 'S'\n"))
     write(tmp_path / "docs/index.md", "# Home\n")
     write(tmp_path / "docs/guide/a.md", "---\ntitle: Alpha\npdf: true\n---\n# A\n")
     write(tmp_path / "docs/guide/b.md", "---\ntitle: Beta\n---\n# B\n")
+    write(tmp_path / "docs/guide/e.md", "---\nsearch: {exclude: true}\n---\n# E\n")
     write(tmp_path / "docs/c.md", "---\ntitle: Gamma\n---\n# C\n")
     write(tmp_path / "docs/d.md", "# D\n")
     write(tmp_path / "docs/excluded.md", "# Excluded\n")
-    write(tmp_path / "site/index.html", f"<html><head>{GENERATOR}</head></html>")
+    write(tmp_path / "site/index.html", built_html("Home", GENERATOR))
 
-    for url in ("guide/a/", "guide/b/", "c/", "d/", "generated/"):
-        write(tmp_path / "site" / url / "index.html", "<html><head></head></html>")
+    for url in ("guide/a/", "guide/b/", "guide/e/", "c/", "d/", "generated/"):
+        heading = url.rstrip("/").rsplit("/", 1)[-1].upper()
+        write(tmp_path / "site" / url / "index.html", built_html(heading))
 
     # Like Zensical's: the `title` of a page is its first heading, its `path` ends
     # with its title in the navigation (`.nav.yml`, else its front matter...).
@@ -189,31 +200,64 @@ def test_pages_of_a_built_website(tmp_path: Path, exporter_logs) -> None:
 
     pages = site.pages(project)
 
+    # The pages the search index lacks (`guide/e/`, excluded from search) come last,
+    # titled after their first heading; pages without a source file are left out.
     assert [(p.file.src_uri, p.url, p.title, p.sections) for p in pages] == [
         ("index.md", "", "Home", []),
         ("guide/a.md", "guide/a/", "Alpha", ["Guide"]),
         ("guide/b.md", "guide/b/", "Nav B", ["Guide"]),
         ("c.md", "c/", "Gamma", []),
         ("d.md", "d/", "D", []),
+        ("guide/e.md", "guide/e/", "E", None),
     ]
     assert pages[1].meta == {"title": "Alpha", "pdf": True}
-    assert any(
-        "No source file for the built page 'generated/'" in m for m in exporter_logs()
-    )
+    assert any("'excluded.md' has no built page" in m for m in exporter_logs())
 
 
-def test_pages_without_search_index(tmp_path: Path) -> None:
+@pytest.mark.parametrize("index", [None, '{"items": []}'], ids=["missing", "empty"])
+def test_pages_without_search_index(
+    tmp_path: Path, exporter_logs, index: str | None
+) -> None:
+    """Without search index (Zensical writes an empty one when search is disabled),
+    pages are titled after their front matter, else their first heading."""
+
     project = load(write(tmp_path / "zensical.toml", "[project]\nsite_name = 'S'\n"))
     write(tmp_path / "docs/index.md", "# Home\n")
     write(tmp_path / "docs/a.md", "---\ntitle: Alpha\n---\n# A\n")
-    write(tmp_path / "site/index.html", f"<html><head>{GENERATOR}</head></html>")
-    write(tmp_path / "site/a/index.html", "<html><head></head></html>")
+    write(tmp_path / "site/index.html", built_html("Home", GENERATOR))
+    write(tmp_path / "site/a/index.html", built_html("A"))
+
+    if index is not None:
+        write(tmp_path / "site/search.json", index)
 
     pages = site.pages(project)
 
     assert [(p.url, p.title, p.sections) for p in pages] == [
-        ("a/", "Alpha", []),
-        ("", None, []),
+        ("a/", "Alpha", None),
+        ("", "Home", None),
+    ]
+    assert not any("Unknown generator" in m for m in exporter_logs())
+
+
+def test_pages_missing_from_the_search_index_keep_sections_whole() -> None:
+    """A page the search index lacks is in the sections shared by the closest pages
+    it knows before and after it."""
+
+    pages = [page(url) for url in ("", "a/", "b/", "c/", "d/", "e/", "f/")]
+    pages[0].sections = None
+    pages[1].sections = ["Guide"]
+    pages[2].sections = None
+    pages[3].sections = ["Guide", "Deep"]
+    pages[4].sections = None
+    pages[5].sections = ["Other"]
+    pages[6].sections = None
+
+    assert titles(site._sectioned(pages)) == [
+        "Home",
+        ["Guide", ["a/", "b/", ["Deep", ["c/"]]]],
+        "d/",
+        ["Other", ["e/"]],
+        "f/",
     ]
 
 
