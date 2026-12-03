@@ -21,6 +21,7 @@ The options of PDF documents (`formats.pdf`) are described in [PDF](formats/pdf.
 ::: mkdocs_exporter.config.ButtonConfig
     options:
       heading: "buttons[]"
+      filters: ["!^_", "!^validate$"]
 
 ::: mkdocs_exporter.config.LoggingConfig
     options:

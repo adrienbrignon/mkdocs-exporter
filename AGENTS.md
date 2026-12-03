@@ -83,7 +83,7 @@ Before considering a change done, run the linter, the formatter check, the type 
 | `mkdocs_exporter/standalone/` | The `mkdocs-exporter` command (Zensical): `project.py` (configuration), `site.py` (built pages, navigation), `export.py` |
 | `mkdocs_exporter/front_matter.py` | Per-page options: the `exporter` key of the front matter (schema, deprecated top-level keys) |
 | `mkdocs_exporter/config.py`, `formats/pdf/config.py` | Configuration schema (MkDocs `config_options`) |
-| `mkdocs_exporter/formats/pdf/buttons/` | Button callables (`download`, `book`) referenced from users' `mkdocs.yml` via `!!python/name:` |
+| `mkdocs_exporter/formats/pdf/buttons/` | Built-in buttons (`presets.py`: the `preset` of buttons) and the callables they use (`download`, `book`), also referenced from users' `mkdocs.yml` via `!!python/name:` |
 | `tests/unit/`, `tests/integration/` | Unit tests; end-to-end tests building `tests/fixtures/site` (marker `browser`) |
 | `docs/`, `mkdocs.yml`, `resources/`, `macros/`, `overrides/` | This project's own documentation site (it dogfoods the plugin) |
 | `examples/` | Example projects shown by the documentation: `base.yml` and `content/` (the *Field Guide* website) are shared, each folder with a `mkdocs.yml` is a project. `build.py` builds them: `mise run examples` renders the previews of `docs/assets/images/examples/`, and the documentation's build publishes their documents (`macros/__init__.py`) |
@@ -194,7 +194,8 @@ Design decisions backed by measurements (don't revert them without measuring aga
 - Keep these public surfaces stable (or deprecate them explicitly):
   - the `exporter` entry point, documented configuration keys and the options of the `exporter` front
     matter key (per-page options go there, never in top-level keys, which other tools may use);
-  - `mkdocs_exporter.formats.pdf.buttons.download.*`, `...buttons.book.*` and `mkdocs_exporter.page.Page`;
+  - the presets of buttons (`download`, `view`, `download-book`, `view-book`) and their defaults,
+    `mkdocs_exporter.formats.pdf.buttons.download.*`, `...buttons.book.*` and `mkdocs_exporter.page.Page`;
   - the `window.MkDocsExporter` JavaScript hooks and the `mkdocs-exporter-*` CSS classes.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`,
   `refactor:`, `test:`, `build:`, `ci:`, `chore:`, `style:`); mark breaking changes with `!` and a

@@ -115,20 +115,10 @@ plugins:
               toc:
                 enabled: true
       buttons:
-        - title: View as PDF
-          icon: material-file-move-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled
-          attributes:
-            target: _blank
-            href: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.href
-        - title: Download as PDF
-          icon: material-file-download-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.attributes
-        - title: Download the documentation
-          icon: material-book-arrow-down-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.book.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.book.attributes
+        - preset: view
+        - preset: download
+        - preset: download-book
+          title: Download the documentation
 
 markdown_extensions:
   - toc:

@@ -8,6 +8,7 @@ from mkdocs.exceptions import Abort
 
 from mkdocs_exporter.core.books import printer
 from mkdocs_exporter.core.books.assembly import reuse
+from mkdocs_exporter.core.html import HtmlDocument
 from tests.conftest import BOOK_BUTTON, Project, Site, single_book
 from tests.support.pdf import OutlineItem, PdfDocument
 
@@ -248,6 +249,27 @@ def test_book_buttons_link_to_the_first_book_of_the_page(project: Project) -> No
     assert 'download="The guide.pdf"' in guide
     assert 'href="pdf/all.pdf"' in home
     assert site.pdfs().count("guide.pdf") == 1
+
+
+def test_preset_buttons(project: Project) -> None:
+    """Built-in buttons download the page's document or its first book, or open them
+    in a new tab."""
+
+    presets = ["download", "view", "download-book", "view-book"]
+    site = project.build(exporter={"buttons": [{"preset": name} for name in presets]})
+    html = HtmlDocument(site.html("guide/intro/index.html"))
+    buttons = {
+        str(link["title"]): [link.get(key) for key in ("href", "download", "target")]
+        for link in html.select("a.md-content__button")
+        if link.find("svg") is not None
+    }
+
+    assert buttons == {
+        "Download as PDF": ["index.pdf", "Introduction.pdf", None],
+        "View as PDF": ["index.pdf", None, "_blank"],
+        "Download the book": ["../../combined.pdf", "Fixture.pdf", None],
+        "View the book": ["../../combined.pdf", None, "_blank"],
+    }
 
 
 def test_books_reuse_the_content_prepared_for_pages(

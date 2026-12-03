@@ -33,7 +33,6 @@ from mkdocs_exporter.core.themes import Theme, get_theme
 from mkdocs_exporter.covers import CoverRenderer
 from mkdocs_exporter.formats.pdf.config import BookConfig
 from mkdocs_exporter.front_matter import PageOptions
-from mkdocs_exporter.helpers import resolve
 from mkdocs_exporter.logging import Logger
 
 logger = Logger()
@@ -240,16 +239,7 @@ class Plugin(BasePlugin[Config]):
                 "'data-teleport' attribute", f"'{page.file.src_uri}'", f"'{TELEPORT}'"
             )
 
-        for button in buttons:
-            attributes = {
-                str(key): str(value)
-                for key, value in (button.get("attributes") or {}).items()
-                if value is not None
-            }
-
-            self.theme.button(
-                html, str(button["title"]), str(button["icon"]), attributes
-            )
+        adapter.add_buttons(html, self.theme, buttons)
 
         if html.select('[data-decompose="true"]') and not self.decomposed:
             self.decomposed = True
@@ -382,11 +372,9 @@ class Plugin(BasePlugin[Config]):
     def _buttons(self, page: Page) -> list[dict[str, Any]]:
         """The enabled buttons of a page, their callables called with the page."""
 
-        return [
-            resolve(dict(button), page=page)
-            for button in [*self.config.buttons, *self._page_options(page).buttons]
-            if resolve(button.get("enabled", True), page=page)
-        ]
+        return adapter.buttons(
+            [*self.config.buttons, *self._page_options(page).buttons], page
+        )
 
     def _exported(self, page: Page) -> bool:
         """Should a PDF document be generated for the page?"""
