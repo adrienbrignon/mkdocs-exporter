@@ -18,19 +18,31 @@ def write(path: Path, content: str) -> Path:
     return path
 
 
-def page(url: str, prev: str | None = None, next: str | None = None) -> BuiltPage:
+def page(
+    url: str,
+    prev: str | None = None,
+    next: str | None = None,
+    minified: bool = False,
+) -> BuiltPage:
+    """A built page linking to the previous and next ones (`minified`: like Zensical's
+    `minify` plugin writes them, with unquoted attributes, here in another order and
+    without closing the head)."""
+
     links = "".join(
-        f'<link rel="{rel}" href="{href}">'
+        f"<link href={href} rel={rel}>"
+        if minified
+        else f'<link rel="{rel}" href="{href}">'
         for rel, href in (("prev", prev), ("next", next))
         if href is not None
     )
+    head = f"<head>{links}" if minified else f"<head>{links}</head>"
 
     return BuiltPage(
         file=Source(url.rstrip("/") + ".md" if url else "index.md"),
         url=url,
         title=url or "Home",
         path=Path("unused"),
-        html=f"<html><head>{links}</head><body></body></html>",
+        html=f"<html>{head}<body></body></html>",
     )
 
 
@@ -57,12 +69,32 @@ def test_urls_of_pages(source: str, directories: bool, expected: str) -> None:
     assert url_of(source, directories) == expected
 
 
-def test_pages_follow_their_next_links() -> None:
+def test_the_head_of_a_page() -> None:
+    head = site.head(
+        "<!doctype html><html lang=en><meta charset=utf-8>"
+        "<meta content=zensical-0.1.2 name=Generator>"
+        "<link rel=next href=./examples/item/>"
+        "<LINK HREF='../?a=1&amp;b=2' REL='Prev nofollow'>"
+        "<link rel=next href=ignored/>"
+        "<body dir=ltr><meta name=description content=body><link rel=last href=body/>"
+    )
+
+    assert head.meta == {"generator": "zensical-0.1.2"}
+    assert head.links == {
+        "next": "./examples/item/",
+        "prev": "../?a=1&b=2",
+        "nofollow": "../?a=1&b=2",
+    }
+    assert site.head("<head><title>T</title></head><link rel=next href=a/>").links == {}
+
+
+@pytest.mark.parametrize("minified", [False, True])
+def test_pages_follow_their_next_links(minified: bool) -> None:
     pages = [
-        page("guide/b/", prev="../../", next="../a/"),
-        page("", next="./guide/b/"),
-        page("orphan/"),
-        page("guide/a/", prev="../b/"),
+        page("guide/b/", prev="../../", next="../a/", minified=minified),
+        page("", next="./guide/b/", minified=minified),
+        page("orphan/", minified=minified),
+        page("guide/a/", prev="../b/", minified=minified),
     ]
 
     assert [p.url for p in site._chain(pages)] == ["", "guide/b/", "guide/a/"]
@@ -105,6 +137,12 @@ def test_the_configured_navigation() -> None:
 def test_websites_built_by_mkdocs_are_refused() -> None:
     built = page("")
     built.html = '<meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">'
+
+    with pytest.raises(ProjectError, match=r"built by mkdocs-1\.6\.1: list the plugin"):
+        site._check_generator([built])
+
+    # Minified (`minify` plugin).
+    built.html = '<meta name=generator content="mkdocs-1.6.1, mkdocs-material-9.8.1">'
 
     with pytest.raises(ProjectError, match=r"built by mkdocs-1\.6\.1: list the plugin"):
         site._check_generator([built])

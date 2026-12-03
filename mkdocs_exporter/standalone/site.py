@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
@@ -17,18 +17,65 @@ from mkdocs_exporter.standalone.project import Project, ProjectError
 
 logger = Logger("pdf")
 
-GENERATOR = re.compile(
-    r"""<meta\s+name=["']generator["']\s+content=["']([^"']*)["']""", re.IGNORECASE
+HEAD_ELEMENTS = frozenset(
+    {
+        "html",
+        "head",
+        "base",
+        "link",
+        "meta",
+        "noscript",
+        "script",
+        "style",
+        "template",
+        "title",
+    }
 )
-"""The generator of a built page (e.g. `zensical-0.1.1`)."""
-
-LINK = re.compile(
-    r"""<link\s+rel=["'](prev|next)["']\s+href=["']([^"']*)["']""", re.IGNORECASE
-)
-"""The links of a built page to the previous and next pages of the navigation."""
+"""The elements of a page's head (any other one starts its body)."""
 
 ORIGIN = "http://mkdocs-exporter.invalid/"
 """A placeholder origin to resolve the links between pages with."""
+
+
+@dataclass
+class Head:
+    """What the head of a built page tells (see `head`)."""
+
+    meta: dict[str, str] = field(default_factory=dict)
+    """The content of its `<meta>` elements, by name (in lowercase)."""
+
+    links: dict[str, str] = field(default_factory=dict)
+    """The URL of its `<link>` elements, by relation (in lowercase): the first one,
+    e.g. to the previous (`prev`) and next (`next`) pages of the navigation."""
+
+
+class _EndOfHead(Exception):
+    """Stops reading a page at the end of its head."""
+
+
+class _HeadParser(HTMLParser):
+    """Reads the `<meta>` and `<link>` elements of a page's head."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.head = Head()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in HEAD_ELEMENTS:
+            raise _EndOfHead
+
+        values = {name: value or "" for name, value in attrs}
+
+        if tag == "meta" and values.get("name"):
+            self.head.meta.setdefault(values["name"].lower(), values.get("content", ""))
+        elif tag == "link" and "href" in values:
+            for rel in values.get("rel", "").lower().split():
+                self.head.links.setdefault(rel, values["href"])
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            raise _EndOfHead
 
 
 @dataclass
@@ -85,12 +132,26 @@ def dest_uri(url: str) -> str:
     return url + "index.html" if not url or url.endswith("/") else url
 
 
+def head(html: str) -> Head:
+    """What the head of a built page tells, whatever its markup (e.g. minified:
+    unquoted attributes, in any order, without end tags)."""
+
+    parser = _HeadParser()
+
+    try:
+        parser.feed(html)
+        parser.close()
+    except _EndOfHead:
+        pass
+
+    return parser.head
+
+
 def generator(html: str) -> str | None:
-    """The generator of a built page, as its `<meta name="generator">` tells."""
+    """The generator of a built page, as its `<meta name="generator">` tells (e.g.
+    `zensical-0.1.2`)."""
 
-    match = GENERATOR.search(html)
-
-    return match.group(1) if match else None
+    return head(html).meta.get("generator")
 
 
 def pages(project: Project) -> list[BuiltPage]:
@@ -326,9 +387,11 @@ def _chain(built: list[BuiltPage]) -> list[BuiltPage]:
     links: dict[str, dict[str, str]] = {}
 
     for page in built:
-        head = page.html[: page.html.find("</head>")]
+        relations = head(page.html).links
         links[page.url] = {
-            rel.lower(): _resolve(href, page.url) for rel, href in LINK.findall(head)
+            rel: _resolve(relations[rel], page.url)
+            for rel in ("prev", "next")
+            if rel in relations
         }
 
     starts = [

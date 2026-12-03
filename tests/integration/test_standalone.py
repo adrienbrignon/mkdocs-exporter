@@ -183,14 +183,17 @@ def test_front_matter_and_meta_files(website: Website) -> None:
     assert website.pdf("reference/index.pdf").count("FRONT-COVER") == 0
 
 
-def test_zensical_toml(tmp_path: Path) -> None:
-    """Without `nav`, documents follow the navigation of the built pages."""
+@pytest.mark.parametrize("minify", [False, True])
+def test_zensical_toml(tmp_path: Path, minify: bool) -> None:
+    """Without `nav`, documents follow the navigation of the built pages (minified or
+    not: unquoted attributes)."""
 
     website = Website(tmp_path / "project", config="zensical.toml")
     website.write(
         "zensical.toml",
         "[project]\nsite_name = 'Fixture'\nsite_url = 'https://example.org/docs/'\n"
         "use_directory_urls = false\n\n"
+        f"[project.plugins.minify]\nminify_html = {str(minify).lower()}\n\n"
         "[project.plugins.exporter.formats.pdf]\n"
         "books = [{ output = 'book.pdf', covers = 'none' }]\n",
     )
@@ -198,6 +201,8 @@ def test_zensical_toml(tmp_path: Path) -> None:
     result = website.export()
 
     assert result.exit_code == 0, result.output
+    assert "Unknown generator" not in result.output
+    assert ("<link rel=next" in website.html("index.html")) is minify
     assert website.pdfs() == [
         "book.pdf",
         "guide/advanced.pdf",
