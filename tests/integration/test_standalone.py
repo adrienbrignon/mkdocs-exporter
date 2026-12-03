@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -115,6 +116,33 @@ def test_documents_and_books_of_a_zensical_website(website: Website) -> None:
         "Reference",
     ]
     assert "Table of contents" in book.pages_text[0]
+
+
+def test_books_keep_the_covers_of_pages_without_blank_pages(website: Website) -> None:
+    """Zensical starts the content of pages with the target of its "skip to content"
+    link (`#__skip`), which got a page of its own after covers and the table of
+    contents."""
+
+    config = website.config.read_text(encoding="utf-8")
+    website.write("mkdocs.yml", config.replace("covers: none", "covers: book"))
+    website.build()
+
+    assert website.export().exit_code == 0
+
+    pages = website.pdf("book.pdf").pages_text
+    covers = [i for i, text in enumerate(pages) if "FRONT-COVER" in text]
+    toc = next(i for i, text in enumerate(pages) if "Table of contents" in text)
+
+    # `pdf.css` prints the page number on every page: blank pages hold nothing else.
+    assert [text for text in pages if re.fullmatch(r"\s*\d+ / \d+\s*", text)] == []
+    assert len(covers) == 4
+    assert toc == covers[0] + 1
+    assert "Home" in pages[toc + 1]
+
+    headings = ["Introduction", "Advanced", "Reference"]
+
+    for cover, heading in zip(covers[1:], headings, strict=True):
+        assert heading in pages[cover + 1], heading
 
 
 def test_content_meant_for_documents_only(website: Website) -> None:
