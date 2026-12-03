@@ -1,0 +1,44 @@
+name: Newest dependencies
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DISABLE_MKDOCS_2_WARNING: 'true'
+  NO_MKDOCS_2_WARNING: '1'
+
+jobs:
+  test:
+    name: Test (newest dependencies)
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: '3.15'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+      - name: Install the newest dependencies
+        run: |
+          uv export --frozen --no-default-groups --group dev --no-hashes --no-header --no-annotate --no-emit-project > locked.txt
+          uv sync --upgrade --no-default-groups --group dev
+          uv export --frozen --no-default-groups --group dev --no-hashes --no-header --no-annotate --no-emit-project > newest.txt
+      - name: Report upgraded packages
+        run: |
+          {
+            echo '### Packages newer than `uv.lock`'
+            echo '```diff'
+            diff locked.txt newest.txt || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install browser
+        run: uv run --no-sync playwright install --with-deps --only-shell chromium
+      - name: Run tests
+        run: uv run --no-sync pytest -n auto --dist loadscope

@@ -221,6 +221,10 @@ Design decisions backed by measurements (don't revert them without measuring aga
 - A known, unfixed bug gets a test marked `@pytest.mark.xfail(reason="#N: ...")`; xfail is strict, so the
   fix must remove the marker.
 - Browser tests are skipped when Chromium is missing, except on CI (`CI` set) where they fail.
+- The `Newest dependencies` workflow (`.github/workflows/newest.yml`) runs the tests every Monday, and on
+  demand, with every dependency at its newest version (uploaded a day ago or more): it catches changes of
+  Zensical's output, which the command reads, or of Chromium before users do. Its summary lists the
+  packages newer than `uv.lock`.
 
 ## Releasing
 
