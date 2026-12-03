@@ -26,15 +26,33 @@ A `class` attribute replaces the theme's classes.
 
 Built-in buttons (`preset`) download the PDF document of the page, or open it in a new tab, and do the same for the first [book](books.md) including the page:
 
-```yaml
-plugins:
-  - exporter:
-      buttons:
-        - preset: download
-        - preset: view
-        - preset: download-book
-        - preset: view-book
-```
+=== "`mkdocs.yml`"
+
+    ```yaml
+    plugins:
+      - exporter:
+          buttons:
+            - preset: download
+            - preset: view
+            - preset: download-book
+            - preset: view-book
+    ```
+
+=== "`zensical.toml`"
+
+    ```toml
+    [[project.plugins.exporter.buttons]]
+    preset = "download"
+
+    [[project.plugins.exporter.buttons]]
+    preset = "view"
+
+    [[project.plugins.exporter.buttons]]
+    preset = "download-book"
+
+    [[project.plugins.exporter.buttons]]
+    preset = "view-book"
+    ```
 
 | Preset | Link | Title | Icon |
 |---|---|---|---|
@@ -47,18 +65,28 @@ Pages without a PDF document don't get the buttons of their document, nor pages 
 
 The options of a button replace those of its preset, and its `attributes` are added to the preset's (`null` removes one):
 
-```yaml
-plugins:
-  - exporter:
-      buttons:
-        - preset: download-book
-          title: Download the documentation
-        - preset: view
-          attributes:
-            target: null # (1)!
-```
+=== "`mkdocs.yml`"
 
-1. Opens the document in the same tab.
+    ```yaml
+    plugins:
+      - exporter:
+          buttons:
+            - preset: download-book
+              title: Download the documentation
+            - preset: view
+              attributes:
+                target: null # (1)!
+    ```
+
+    1. Opens the document in the same tab.
+
+=== "`zensical.toml`"
+
+    ```toml
+    [[project.plugins.exporter.buttons]]
+    preset = "download-book"
+    title = "Download the documentation"
+    ```
 
 ## Defining a dynamic button
 
@@ -98,6 +126,7 @@ For instance, a button opening an issue about the page:
     ```
 
 The module has to be importable when MkDocs reads its configuration: install it, or build your website with `PYTHONPATH=.` (e.g. `PYTHONPATH=. mkdocs build`, or `$env:PYTHONPATH = "."` first in PowerShell) when it sits next to `mkdocs.yml`.
+With [Zensical](../how-to/zensical.md), Python functions can only be given in `mkdocs.yml`, and the module has to be importable by `mkdocs-exporter build` too.
 
 ## Adding buttons to a specific page
 

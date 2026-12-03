@@ -111,6 +111,10 @@ class BuiltPage:
     """The titles of the navigation sections holding it, from the outermost (`None`
     when the search index lacks it)."""
 
+    formats: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Its documents, by format, once exported (like the plugin's, see
+    `mkdocs_exporter.page.Page`)."""
+
     @property
     def dest_uri(self) -> str:
         """Its HTML file, relative to the website's root."""

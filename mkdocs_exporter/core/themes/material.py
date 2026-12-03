@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import re
 from functools import cache
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -51,25 +53,73 @@ class MaterialTheme(Theme):
             self.content_element(document).insert(0, button)
 
     def icon(self, name: str) -> str | None:
-        """Returns the SVG markup of a Material icon (e.g. `material-file-download`)."""
+        """Returns the SVG markup of a Material icon (e.g. `material-file-download`),
+        from Material for MkDocs, else from Zensical (without Material for MkDocs, or
+        for its own icons, e.g. `lucide-file-down`)."""
 
-        markdown = _markdown()
+        name = name.strip(":")
+        svg = _material_icon(name)
 
-        if markdown is None:
-            return None
+        if svg is None:
+            path = _zensical_icon(name)
+            svg = None if path is None else path.read_text(encoding="utf-8")
 
-        from material.extensions.emoji import to_svg
+        return svg
 
-        shortname = ":" + name.strip(":") + ":"
 
-        try:
-            element = to_svg(
-                "twemoji", shortname, None, None, None, None, None, {}, markdown
-            )
-        except KeyError:
-            return None
+def _material_icon(name: str) -> str | None:
+    """The SVG markup of an icon of Material for MkDocs, when it is installed."""
 
-        return None if element is None else str(element.text)
+    markdown = _markdown()
+
+    if markdown is None:
+        return None
+
+    from material.extensions.emoji import to_svg
+
+    try:
+        element = to_svg(
+            "twemoji", f":{name}:", None, None, None, None, None, {}, markdown
+        )
+    except KeyError:
+        return None
+
+    return None if element is None else str(element.text)
+
+
+@cache
+def _zensical_icon(name: str) -> Path | None:
+    """The file of an icon Zensical ships, when it is installed: icon sets are
+    directories, the dashes of a name separating them from the icon's file name (e.g.
+    `fontawesome-solid-file` is `fontawesome/solid/file.svg`)."""
+
+    try:
+        from zensical_ui import get_theme_dir
+    except ImportError:
+        return None
+
+    if not re.fullmatch(r"[\w-]+", name):
+        return None
+
+    return _icon_file(Path(get_theme_dir()) / ".icons", name)
+
+
+def _icon_file(directory: Path, name: str) -> Path | None:
+    """The file of an icon in a directory of icon sets (see `_zensical_icon`)."""
+
+    file = directory / f"{name}.svg"
+
+    if file.is_file():
+        return file
+
+    for index, character in enumerate(name):
+        if character == "-" and (directory / name[:index]).is_dir():
+            found = _icon_file(directory / name[:index], name[index + 1 :])
+
+            if found is not None:
+                return found
+
+    return None
 
 
 @cache

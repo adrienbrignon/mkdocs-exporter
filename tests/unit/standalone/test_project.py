@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from mkdocs_exporter.formats.pdf.buttons import download
 from mkdocs_exporter.standalone.project import ProjectError, find, load
 
 
@@ -113,8 +114,8 @@ def test_the_meta_plugin_is_detected(
 
 def test_tags_that_can_not_be_resolved_are_kept(tmp_path: Path) -> None:
     """Python objects of packages that aren't installed (e.g. Material's emoji
-    functions) and `!relative` don't prevent reading the configuration, and buttons
-    (which the command ignores) aren't validated."""
+    functions) and `!relative` don't prevent reading the configuration: buttons using
+    them are left out."""
 
     write(tmp_path / "base.yml", "site_name: Base\nsite_dir: public\n")
     config = write(
@@ -123,7 +124,9 @@ def test_tags_that_can_not_be_resolved_are_kept(tmp_path: Path) -> None:
         "  - pymdownx.emoji:\n      emoji_index: !!python/name:not_installed.twemoji\n"
         "  - pymdownx.snippets:\n      base_path: !relative $config_dir\n"
         "plugins:\n  - exporter:\n      buttons:\n        - title: T\n"
-        "          icon: i\n          href: !!python/name:not_installed.href\n",
+        "          icon: i\n          attributes:\n"
+        "            href: !!python/name:not_installed.href\n"
+        "        - preset: download\n",
     )
 
     project = load(config)
@@ -134,7 +137,41 @@ def test_tags_that_can_not_be_resolved_are_kept(tmp_path: Path) -> None:
     assert extensions[0]["pymdownx.emoji"]["emoji_index"] == (
         "!!python/name:not_installed.twemoji"
     )
-    assert project.ignored == ["buttons"]
+    assert project.unresolved == ["!!python/name:not_installed.href"]
+    assert [button["preset"] for button in project.options.buttons] == ["download"]
+
+
+def test_buttons(tmp_path: Path) -> None:
+    """Buttons of `zensical.toml` use presets, those of `mkdocs.yml` can use Python
+    objects too."""
+
+    toml = load(
+        write(
+            tmp_path / "zensical.toml",
+            "[project]\nsite_name = 'S'\n\n"
+            "[[project.plugins.exporter.buttons]]\npreset = 'view-book'\n"
+            "title = 'Open the guide'\n",
+        )
+    )
+    yaml = load(
+        write(
+            tmp_path / "mkdocs.yml",
+            "site_name: S\nplugins:\n  - exporter:\n      buttons:\n"
+            "        - title: T\n          icon: i\n          enabled: "
+            "!!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled\n",
+        )
+    )
+
+    assert [(b["title"], b["icon"]) for b in toml.options.buttons] == [
+        ("Open the guide", "material-book-arrow-right-outline")
+    ]
+    assert yaml.options.buttons[0]["enabled"] is download.enabled
+    assert toml.unresolved == yaml.unresolved == []
+
+    write(tmp_path / "zensical.toml", "[[project.plugins.exporter.buttons]]\n")
+
+    with pytest.raises(ProjectError, match="Sub-option 'title'"):
+        load(tmp_path / "zensical.toml")
 
 
 def test_malformed_configurations_are_reported(tmp_path: Path) -> None:

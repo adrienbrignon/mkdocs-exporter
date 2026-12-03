@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from click.testing import CliRunner, Result
 
+from mkdocs_exporter.core.html import HtmlDocument
 from mkdocs_exporter.standalone.cli import main
 from tests.support.pdf import OutlineItem, PdfDocument
 
@@ -266,6 +267,94 @@ def test_pages_missing_from_the_search_index(
     assert [item.title for item in website.pdf("book.pdf").outline] == outline
 
 
+def buttons(website: Website, path: str) -> dict[str, list[str | None]]:
+    """The buttons of a page (with an icon): their link and downloaded file, by title;
+    checks that they link to files of the website."""
+
+    found: dict[str, list[str | None]] = {}
+
+    for link in HtmlDocument(website.html(path)).select("a.md-content__button"):
+        href = str(link.get("href"))
+
+        if link.find("svg") is None:
+            continue
+        if "://" not in href:
+            assert (website.path / "site" / path).parent.joinpath(href).is_file(), href
+
+        found[str(link["title"])] = [href, link.get("download")]
+
+    return found
+
+
+@pytest.mark.parametrize("minify", [False, True])
+def test_buttons(tmp_path: Path, minify: bool) -> None:
+    """Built-in buttons, and those of pages, are added to the pages of the website,
+    once."""
+
+    website = Website(tmp_path / "project", config="zensical.toml")
+    presets = ["download", "view", "download-book", "view-book"]
+    website.write(
+        "zensical.toml",
+        "[project]\nsite_name = 'Fixture'\nuse_directory_urls = false\n\n"
+        f"[project.plugins.minify]\nminify_html = {str(minify).lower()}\n\n"
+        "[project.plugins.exporter.formats.pdf]\n"
+        "books = [{ output = 'pdf/book.pdf', covers = 'none' }]\n\n"
+        + "".join(
+            f"[[project.plugins.exporter.buttons]]\npreset = '{name}'\n\n"
+            for name in presets
+        ),
+    )
+    website.write(
+        "docs/reference.md",
+        "---\nexporter:\n  pdf: {enabled: false}\n  buttons:\n"
+        "    - title: Report an issue\n      icon: lucide-bug\n"
+        "      attributes: {href: 'https://example.org/issues'}\n"
+        "---\n\n# Reference\n",
+    )
+    website.build()
+    result = website.export()
+
+    assert result.exit_code == 0, result.output
+    assert buttons(website, "guide/intro.html") == {
+        "Download as PDF": ["intro.pdf", "Introduction.pdf"],
+        "View as PDF": ["intro.pdf", None],
+        "Download the book": ["../pdf/book.pdf", "Fixture.pdf"],
+        "View the book": ["../pdf/book.pdf", None],
+    }
+    assert buttons(website, "reference.html") == {
+        "Report an issue": ["https://example.org/issues", None]
+    }
+    assert 'target="_blank"' in website.html("index.html")
+    assert website.export().exit_code == 1
+
+
+def test_buttons_of_mkdocs_yml(website: Website) -> None:
+    """Buttons of `mkdocs.yml` can use Python objects: those the command can't import
+    are left out (here, a module next to the configuration, which Zensical imports
+    from the current directory, unlike the command)."""
+
+    config = website.config.read_text(encoding="utf-8")
+    callables = "!!python/name:mkdocs_exporter.formats.pdf.buttons.download"
+    website.write("my_buttons.py", "def href(page, **kwargs):\n    return '/'\n")
+    website.write(
+        "mkdocs.yml",
+        config + "      buttons:\n        - title: Download\n"
+        "          icon: material-file-download-outline\n"
+        f"          enabled: {callables}.enabled\n"
+        f"          attributes: {callables}.attributes\n"
+        "        - title: Local\n          icon: material-star\n"
+        "          attributes:\n            href: !!python/name:my_buttons.href\n",
+    )
+    website.build()
+    result = website.export()
+
+    assert result.exit_code == 0, result.output
+    assert "Can't resolve '!!python/name:my_buttons.href'" in result.output
+    assert buttons(website, "guide/intro/index.html") == {
+        "Download": ["index.pdf", "Introduction.pdf"]
+    }
+
+
 def test_websites_built_by_mkdocs_are_refused(website: Website) -> None:
     website.write("mkdocs.yml", (FIXTURE / "mkdocs.yml").read_text(encoding="utf-8"))
     website.build("mkdocs")
@@ -280,7 +369,7 @@ def test_strict_mode_fails_on_warnings(website: Website) -> None:
     config = website.config.read_text(encoding="utf-8")
     website.write(
         "mkdocs.yml",
-        config + "      buttons:\n        - title: B\n          icon: material-star\n",
+        config.replace("        pdf:\n", "        pdf:\n          serve: true\n"),
     )
     website.build()
     result = website.export("--strict")

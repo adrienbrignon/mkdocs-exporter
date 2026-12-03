@@ -22,7 +22,8 @@ core as a separate distribution that this one depends on, without breaking plugi
 Websites built by Zensical are exported by the `mkdocs-exporter build` command (experimental,
 `mkdocs_exporter/standalone/`), once they are built: it reads the plugin's options from the website's
 configuration, the pages from the built website, their front matter from their sources, and rewrites the
-pages like the plugin does. It refuses websites built by MkDocs or ProperDocs (the plugin exports them).
+pages like the plugin does (buttons, content meant for documents only). It refuses websites built by MkDocs
+or ProperDocs (the plugin exports them).
 
 ## Commands
 
