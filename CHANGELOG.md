@@ -3,6 +3,23 @@
 All notable changes to this project are documented in this file, and this project adheres to [Semantic Versioning](https://semver.org/).
 Entries are generated from commit messages ([Conventional Commits](https://www.conventionalcommits.org/)) by [release-please](https://github.com/googleapis/release-please), in release pull requests where they can be edited; earlier entries follow [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [7.1.0](https://github.com/adrienbrignon/mkdocs-exporter/compare/v7.0.0...v7.1.0) (2026-12-05)
+
+
+### Added
+
+* built-in buttons to download or view documents and books (`preset`) ([9dfeebc](https://github.com/adrienbrignon/mkdocs-exporter/commit/9dfeebca6e4e0dd9c4e5eef2d3c18ad7de82404b))
+* buttons on the pages of websites built by Zensical ([24aa60a](https://github.com/adrienbrignon/mkdocs-exporter/commit/24aa60afb138e84e3630a8ba3f7e54e102d6c798))
+
+
+### Fixed
+
+* **books:** no blank page after the front covers of books when pages start with inline content ([6832522](https://github.com/adrienbrignon/mkdocs-exporter/commit/68325220c56cd9ccac6d49d3c20525794e7589c9))
+* export pages of Zensical websites excluded from search, or with search disabled ([6e43c88](https://github.com/adrienbrignon/mkdocs-exporter/commit/6e43c882c749b9450f53418dc1a9da83c5ab0fed))
+* follow the navigation of minified Zensical websites ([4189a80](https://github.com/adrienbrignon/mkdocs-exporter/commit/4189a801c8206e5421d0c96282f32ccde1e208b9)), closes [#95](https://github.com/adrienbrignon/mkdocs-exporter/issues/95)
+* stop adding blank pages after covers in books of Zensical websites ([ee2cdad](https://github.com/adrienbrignon/mkdocs-exporter/commit/ee2cdadcd8366480a7f5bacf728098a13dfa73ec)), closes [#95](https://github.com/adrienbrignon/mkdocs-exporter/issues/95)
+* title the pages of Zensical websites like their navigation ([ea11e0c](https://github.com/adrienbrignon/mkdocs-exporter/commit/ea11e0c56596087d3f563e34cedd746a50395d84)), closes [#95](https://github.com/adrienbrignon/mkdocs-exporter/issues/95)
+
 ## [7.0.0](https://github.com/adrienbrignon/mkdocs-exporter/compare/v6.2.0...v7.0.0) (2026-11-17)
 
 Read the [migration guide](https://adrienbrignon.github.io/mkdocs-exporter/how-to/migrating-to-v7/) when upgrading from v6.
