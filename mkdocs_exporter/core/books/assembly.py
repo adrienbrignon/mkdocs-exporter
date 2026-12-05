@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
-from bs4 import BeautifulSoup, Comment, PageElement, Tag
+from bs4 import BeautifulSoup, Comment, NavigableString, PageElement, Tag
 
 from mkdocs_exporter.core import margins
 from mkdocs_exporter.core.books.ids import collect_ids, namespace_ids
@@ -35,6 +35,65 @@ if TYPE_CHECKING:
 
 PLACEHOLDER = "<!--mkdocs-exporter-parts-->"
 """Where the parts are inserted in the serialized shell (a comment)."""
+
+INLINE = "data-mkdocs-exporter-inline"
+"""The attribute of the blocks wrapping the inline content of parts (see
+`wrap_inline`)."""
+
+BLOCKS = frozenset(
+    {
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "center",
+        "details",
+        "dialog",
+        "dd",
+        "dir",
+        "div",
+        "dl",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hgroup",
+        "hr",
+        "legend",
+        "li",
+        "listing",
+        "main",
+        "menu",
+        "nav",
+        "ol",
+        "p",
+        "plaintext",
+        "pre",
+        "search",
+        "section",
+        "summary",
+        "table",
+        "ul",
+        "xmp",
+    }
+)
+"""HTML elements laid out as blocks by default (the others, including unknown ones,
+are inline)."""
+
+BOXLESS = frozenset({"link", "meta", "noscript", "script", "style", "template"})
+"""HTML elements that generate no box (when scripts are enabled)."""
+
+WHITESPACE = " \t\n\r\f"
+"""Whitespace collapsed by CSS (unlike `&nbsp;`)."""
 
 
 @dataclass
@@ -197,12 +256,64 @@ def part_element(html: HtmlDocument, content: Tag) -> Tag:
     return element
 
 
+def wrap_inline(content: Tag) -> None:
+    """Wraps each run of a part's inline children (text, links, images...) in a block.
+
+    Parts are laid out on named pages (see `structure`): a part's element takes the
+    name of its first page (e.g. its front cover's), its children the name of its
+    content's pages. Inline children are held by anonymous blocks, which no selector
+    can name: they stay on the part's first page, and the change of page before the
+    next child starts a new one (e.g. a blank page between the front cover and the
+    first heading, with Zensical's `<a id="__skip">`). Wrapped in blocks, they are on
+    the content's pages.
+    """
+
+    runs: list[list[PageElement]] = []
+    run: list[PageElement] | None = None
+
+    for child in list(content.children):
+        kind = _box(child)
+
+        if kind == "block":
+            run = None
+        elif kind == "inline":
+            if run is None:
+                run = []
+                runs.append(run)
+
+            run.append(child)
+        elif run is not None:
+            run.append(child)  # Comments, whitespace... between inline children.
+
+    for run in runs:
+        block = run[0].wrap(Tag(name="div", attrs={INLINE: ""}))
+
+        for node in run[1:]:
+            block.append(node.extract())
+
+
+def _box(node: PageElement) -> str:
+    """The box a child of a part generates by default: `block`, `inline` or `none`."""
+
+    if isinstance(node, Tag):
+        if node.name in BLOCKS:
+            return "block"
+
+        return "none" if node.name in BOXLESS else "inline"
+
+    if type(node) is NavigableString and node.strip(WHITESPACE):
+        return "inline"
+
+    return "none"  # Comments and collapsible whitespace.
+
+
 def prepare(
     parts: Sequence[Part],
     options: AssemblyOptions,
     prepare_content: Callable[[Part], None] = lambda part: None,
 ) -> None:
-    """Prepares the parts' content: teleported elements, identifiers, URLs and headings.
+    """Prepares the parts' content: teleported elements, inline children, identifiers,
+    URLs and headings.
 
     Args:
         parts: The parts, whose `content` holds their kept covers.
@@ -220,6 +331,8 @@ def prepare(
 
         for element in part.content.select(f"[{TELEPORT}]"):
             part.keep(element.extract(), str(element.get(TELEPORT) or ""))
+
+        wrap_inline(part.content)
 
         found = find_headings(part.content, identify=True)
         part.ids = collect_ids(part.content)

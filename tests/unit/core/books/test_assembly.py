@@ -1,6 +1,6 @@
 from bs4 import BeautifulSoup
 
-from mkdocs_exporter.core.books.assembly import Part, part_element, reuse
+from mkdocs_exporter.core.books.assembly import Part, part_element, reuse, wrap_inline
 from mkdocs_exporter.core.books.ids import collect_ids, namespace_ids
 from mkdocs_exporter.core.books.styles import (
     FRONT_COVER_PAGE,
@@ -243,3 +243,25 @@ def test_part_element_of_themes_without_content_element() -> None:
         == "<body><div><p>Text</p><nav>Nav</nav></div><script>run()</script></body>"
     )
     assert part_element(article, article.soup.article) is article.soup.article
+
+
+def test_inline_children_of_parts_are_wrapped_in_blocks() -> None:
+    """Inline children of a part get the content's pages (as blocks, see #95)."""
+
+    article = BeautifulSoup(
+        '<article><div class="mkdocs-exporter-front-cover">C</div>\n'
+        '<a id="__skip"></a>\n<h1>T</h1>Text <em>x</em><!-- c --><script></script>'
+        "<md-x>y</md-x><p>P</p>\n<style></style>&nbsp;<pre>Z</pre></article>",
+        "lxml",
+    ).article
+    assert article is not None
+
+    wrap_inline(article)
+
+    assert str(article) == (
+        '<article><div class="mkdocs-exporter-front-cover">C</div>\n'
+        '<div data-mkdocs-exporter-inline=""><a id="__skip"></a>\n</div><h1>T</h1>'
+        '<div data-mkdocs-exporter-inline="">Text <em>x</em><!-- c --><script></script>'
+        "<md-x>y</md-x></div><p>P</p>\n<style></style>"
+        '<div data-mkdocs-exporter-inline="">\xa0</div><pre>Z</pre></article>'
+    )

@@ -159,7 +159,8 @@ Design decisions backed by measurements (don't revert them without measuring aga
   925 pages heavy with code); `@counter-style` with 5,000 symbols adds 2 % to a print.
   Native printing is superlinear beyond a few thousand pages (5,000 trivial pages: 6 s; 20,000: 180 s).
 - **A change of named page starts a new page**, even for an empty box: `body` and each part are given the
-  name of their first page and parts lose their pseudo-elements, else books get blank pages.
+  name of their first page and parts lose their pseudo-elements, else books get blank pages. Inline
+  children of parts are wrapped in blocks for the same reason: anonymous boxes can't be given a page name.
 - **Twice as many documents at a time as CPUs, up to 8**: rendering mostly waits for the browser (on 4 CPUs,
   13.3 s at 4 documents at a time, 11.4 s at 8); beyond 8, memory grows faster than speed (the browser peaked
   at 1.4 GiB at 8 and 2.4 GiB at 16, for 6 % less time on 28 CPUs).
