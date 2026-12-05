@@ -146,9 +146,13 @@ def test_pages_of_a_built_website(tmp_path: Path, exporter_logs) -> None:
     project = load(write(tmp_path / "zensical.toml", "[project]\nsite_name = 'S'\n"))
     write(tmp_path / "docs/index.md", "# Home\n")
     write(tmp_path / "docs/guide/a.md", "---\ntitle: Alpha\npdf: true\n---\n# A\n")
+    write(tmp_path / "docs/guide/b.md", "---\ntitle: Beta\n---\n# B\n")
+    write(tmp_path / "docs/c.md", "# C\n")
     write(tmp_path / "docs/excluded.md", "# Excluded\n")
     write(tmp_path / "site/index.html", f"<html><head>{GENERATOR}</head></html>")
     write(tmp_path / "site/guide/a/index.html", "<html><head></head></html>")
+    write(tmp_path / "site/guide/b/index.html", "<html></html>")
+    write(tmp_path / "site/c/index.html", "<html></html>")
     write(tmp_path / "site/generated/index.html", "<html></html>")
     write(
         tmp_path / "site/search.json",
@@ -156,8 +160,14 @@ def test_pages_of_a_built_website(tmp_path: Path, exporter_logs) -> None:
             {
                 "items": [
                     {"location": "", "title": "Home", "path": ["Home"]},
-                    {"location": "guide/a/", "title": "Alpha", "path": ["Guide", "A"]},
-                    {"location": "guide/a/#a", "title": "A", "path": ["Guide", "A"]},
+                    {"location": "guide/a/", "title": "A", "path": ["Guide", "Alpha"]},
+                    {
+                        "location": "guide/a/#a",
+                        "title": "A",
+                        "path": ["Guide", "Alpha"],
+                    },
+                    {"location": "guide/b/", "title": "B"},
+                    {"location": "c/", "title": "C"},
                     {"location": "generated/", "title": "Generated", "path": ["G"]},
                 ]
             }
@@ -169,11 +179,25 @@ def test_pages_of_a_built_website(tmp_path: Path, exporter_logs) -> None:
     assert [(p.file.src_uri, p.url, p.title, p.sections) for p in pages] == [
         ("index.md", "", "Home", []),
         ("guide/a.md", "guide/a/", "Alpha", ["Guide"]),
+        ("guide/b.md", "guide/b/", "Beta", []),
+        ("c.md", "c/", "C", []),
     ]
     assert pages[1].meta == {"title": "Alpha", "pdf": True}
     assert any(
         "No source file for the built page 'generated/'" in m for m in exporter_logs()
     )
+
+
+def test_titles_without_search_index(tmp_path: Path) -> None:
+    """Without search index, titles come from the front matter."""
+
+    project = load(write(tmp_path / "zensical.toml", "[project]\nsite_name = 'S'\n"))
+    write(tmp_path / "docs/index.md", "# Home\n")
+    write(tmp_path / "docs/a.md", "---\ntitle: Alpha\n---\n# A longer heading\n")
+    write(tmp_path / "site/index.html", f"<html><head>{GENERATOR}</head></html>")
+    write(tmp_path / "site/a/index.html", "<html></html>")
+
+    assert {p.url: p.title for p in site.pages(project)} == {"": None, "a/": "Alpha"}
 
 
 def test_meta_files_give_defaults_to_front_matter(tmp_path: Path) -> None:

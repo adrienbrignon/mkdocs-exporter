@@ -59,6 +59,21 @@ class BuiltPage:
         return dest_uri(self.url)
 
 
+@dataclass
+class Entry:
+    """A built page, as the search index lists it."""
+
+    label: str | None = None
+    """Its title in the navigation (the last of the item's `path`), which follows the
+    `title` of its front matter."""
+
+    heading: str | None = None
+    """Its first heading (the item's `title`)."""
+
+    sections: list[str] = field(default_factory=list)
+    """The titles of the navigation sections holding it, from the outermost."""
+
+
 def url_of(src_uri: str, use_directory_urls: bool) -> str:
     """The URL of the page built from a source file (like MkDocs and Zensical)."""
 
@@ -142,7 +157,7 @@ def pages(project: Project) -> list[BuiltPage]:
     entries = _entries(project)
     found: list[BuiltPage] = []
 
-    for url, (title, sections) in entries.items():
+    for url, entry in entries.items():
         src_uri = sources.pop(url, None)
         path = site_dir / dest_uri(url)
 
@@ -153,15 +168,16 @@ def pages(project: Project) -> list[BuiltPage]:
             logger.warning("The page '%s' isn't built ('%s' is missing)", url, path)
             continue
 
+        meta = _front_matter(project, src_uri)
         found.append(
             BuiltPage(
                 file=Source(src_uri),
                 url=url,
-                title=title,
+                title=entry.label or _title(meta) or entry.heading,
                 path=path,
                 html=path.read_text(encoding="utf-8"),
-                meta=_front_matter(project, src_uri),
-                sections=sections,
+                meta=meta,
+                sections=entry.sections,
             )
         )
 
@@ -215,14 +231,14 @@ def _sources(project: Project) -> dict[str, str]:
     return sources
 
 
-def _entries(project: Project) -> dict[str, tuple[str | None, list[str]]]:
-    """The built pages, by URL: their title and the sections holding them, from the
-    search index (else from the HTML files, without titles nor sections)."""
+def _entries(project: Project) -> dict[str, Entry]:
+    """The built pages, by URL, from the search index (else from the HTML files,
+    without titles nor sections)."""
 
     index = project.site_dir / "search.json"
 
     if index.is_file():
-        entries: dict[str, tuple[str | None, list[str]]] = {}
+        entries: dict[str, Entry] = {}
 
         for item in json.loads(index.read_text(encoding="utf-8")).get("items", []):
             location = str(item.get("location", ""))
@@ -231,7 +247,12 @@ def _entries(project: Project) -> dict[str, tuple[str | None, list[str]]]:
                 continue
 
             path = [str(title) for title in item.get("path") or []]
-            entries[location] = (item.get("title"), path[:-1])
+            heading = item.get("title")
+            entries[location] = Entry(
+                label=path[-1] if path else None,
+                heading=str(heading) if heading else None,
+                sections=path[:-1],
+            )
 
         return entries
 
@@ -240,10 +261,7 @@ def _entries(project: Project) -> dict[str, tuple[str | None, list[str]]]:
     return {
         _url(
             file.relative_to(project.site_dir).as_posix(), project.use_directory_urls
-        ): (
-            None,
-            [],
-        )
+        ): Entry()
         for file in sorted(project.site_dir.rglob(pattern))
         if file.name != "404.html"
     }
@@ -259,6 +277,14 @@ def _url(dest_uri: str, use_directory_urls: bool) -> str:
         return dest_uri[: -len("index.html")]
 
     return dest_uri
+
+
+def _title(meta: Mapping[str, Any]) -> str | None:
+    """The `title` of a page's front matter, if any."""
+
+    title = meta.get("title")
+
+    return str(title) if title else None
 
 
 def _front_matter(project: Project, src_uri: str) -> dict[str, Any]:
