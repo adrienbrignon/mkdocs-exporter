@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from itertools import takewhile
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
@@ -12,23 +13,71 @@ from mkdocs.utils.meta import get_data
 from mkdocs.utils.yaml import yaml_load
 
 from mkdocs_exporter.core.books import NavNode
+from mkdocs_exporter.core.html import HtmlDocument, headings
 from mkdocs_exporter.logging import Logger
 from mkdocs_exporter.standalone.project import Project, ProjectError
 
 logger = Logger("pdf")
 
-GENERATOR = re.compile(
-    r"""<meta\s+name=["']generator["']\s+content=["']([^"']*)["']""", re.IGNORECASE
+HEAD_ELEMENTS = frozenset(
+    {
+        "html",
+        "head",
+        "base",
+        "link",
+        "meta",
+        "noscript",
+        "script",
+        "style",
+        "template",
+        "title",
+    }
 )
-"""The generator of a built page (e.g. `zensical-0.1.1`)."""
-
-LINK = re.compile(
-    r"""<link\s+rel=["'](prev|next)["']\s+href=["']([^"']*)["']""", re.IGNORECASE
-)
-"""The links of a built page to the previous and next pages of the navigation."""
+"""The elements of a page's head (any other one starts its body)."""
 
 ORIGIN = "http://mkdocs-exporter.invalid/"
 """A placeholder origin to resolve the links between pages with."""
+
+
+@dataclass
+class Head:
+    """What the head of a built page tells (see `head`)."""
+
+    meta: dict[str, str] = field(default_factory=dict)
+    """The content of its `<meta>` elements, by name (in lowercase)."""
+
+    links: dict[str, str] = field(default_factory=dict)
+    """The URL of its `<link>` elements, by relation (in lowercase): the first one,
+    e.g. to the previous (`prev`) and next (`next`) pages of the navigation."""
+
+
+class _EndOfHead(Exception):
+    """Stops reading a page at the end of its head."""
+
+
+class _HeadParser(HTMLParser):
+    """Reads the `<meta>` and `<link>` elements of a page's head."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.head = Head()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in HEAD_ELEMENTS:
+            raise _EndOfHead
+
+        values = {name: value or "" for name, value in attrs}
+
+        if tag == "meta" and values.get("name"):
+            self.head.meta.setdefault(values["name"].lower(), values.get("content", ""))
+        elif tag == "link" and "href" in values:
+            for rel in values.get("rel", "").lower().split():
+                self.head.links.setdefault(rel, values["href"])
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            raise _EndOfHead
 
 
 @dataclass
@@ -48,6 +97,9 @@ class BuiltPage:
     """Its URL, relative to the website's root (`guide/intro/`, or `guide/intro.html`)."""
 
     title: str | None
+    """Its title, like with MkDocs: the one its navigation entry gives it, else the
+    `title` of its front matter, else its first heading."""
+
     path: Path
     """Its HTML file."""
 
@@ -55,8 +107,13 @@ class BuiltPage:
     meta: dict[str, Any] = field(default_factory=dict)
     """Its front matter (with the defaults of `.meta.yml` files)."""
 
-    sections: list[str] = field(default_factory=list)
-    """The titles of the navigation sections holding it, from the outermost."""
+    sections: list[str] | None = field(default_factory=list)
+    """The titles of the navigation sections holding it, from the outermost (`None`
+    when the search index lacks it)."""
+
+    formats: dict[str, dict[str, Any]] = field(default_factory=dict)
+    """Its documents, by format, once exported (like the plugin's, see
+    `mkdocs_exporter.page.Page`)."""
 
     @property
     def dest_uri(self) -> str:
@@ -85,16 +142,32 @@ def dest_uri(url: str) -> str:
     return url + "index.html" if not url or url.endswith("/") else url
 
 
+def head(html: str) -> Head:
+    """What the head of a built page tells, whatever its markup (e.g. minified:
+    unquoted attributes, in any order, without end tags)."""
+
+    parser = _HeadParser()
+
+    try:
+        parser.feed(html)
+        parser.close()
+    except _EndOfHead:
+        pass
+
+    return parser.head
+
+
 def generator(html: str) -> str | None:
-    """The generator of a built page, as its `<meta name="generator">` tells."""
+    """The generator of a built page, as its `<meta name="generator">` tells (e.g.
+    `zensical-0.1.2`)."""
 
-    match = GENERATOR.search(html)
-
-    return match.group(1) if match else None
+    return head(html).meta.get("generator")
 
 
 def pages(project: Project) -> list[BuiltPage]:
-    """The pages of a built website that have a source file.
+    """The pages of a built website that have a source file: in the order of the
+    search index (the navigation's), then the ones it lacks (excluded from search, or
+    all of them when search is disabled).
 
     Raises:
         ProjectError: When the website isn't built, or not by Zensical.
@@ -107,33 +180,31 @@ def pages(project: Project) -> list[BuiltPage]:
 
     sources = _sources(project)
     entries = _entries(project)
+    rank = {url: index for index, url in enumerate(entries)}
     found: list[BuiltPage] = []
 
-    for url, (title, sections) in entries.items():
-        src_uri = sources.pop(url, None)
+    for url in sorted(sources, key=lambda url: rank.get(url, len(rank))):
+        src_uri = sources[url]
         path = site_dir / dest_uri(url)
 
-        if src_uri is None:
-            logger.info("No source file for the built page '%s', skipped", url)
-            continue
         if not path.is_file():
-            logger.warning("The page '%s' isn't built ('%s' is missing)", url, path)
+            logger.info("'%s' has no built page ('%s'), skipped", src_uri, url)
             continue
 
+        entry = entries.get(url, _Entry())
+        html = path.read_text(encoding="utf-8")
+        meta = _front_matter(project, src_uri)
         found.append(
             BuiltPage(
                 file=Source(src_uri),
                 url=url,
-                title=title,
+                title=entry.title or str(meta.get("title") or "") or _heading(html),
                 path=path,
-                html=path.read_text(encoding="utf-8"),
-                meta=_front_matter(project, src_uri),
-                sections=sections,
+                html=html,
+                meta=meta,
+                sections=entry.sections,
             )
         )
-
-    for url, src_uri in sources.items():
-        logger.info("'%s' has no built page ('%s'), skipped", src_uri, url)
 
     _check_generator(found)
 
@@ -182,50 +253,48 @@ def _sources(project: Project) -> dict[str, str]:
     return sources
 
 
-def _entries(project: Project) -> dict[str, tuple[str | None, list[str]]]:
-    """The built pages, by URL: their title and the sections holding them, from the
-    search index (else from the HTML files, without titles nor sections)."""
+@dataclass
+class _Entry:
+    """A built page, as the search index tells (nothing when it lacks the page)."""
+
+    title: str | None = None
+    """Its title in the navigation (the last of its `path`): the one its navigation
+    entry gives it, else the `title` of its front matter, else its first heading."""
+
+    sections: list[str] | None = None
+    """The titles of the navigation sections holding it, from the outermost."""
+
+
+def _entries(project: Project) -> dict[str, _Entry]:
+    """The pages of the search index, by URL, in its order (none without one; Zensical
+    writes an empty one when search is disabled)."""
 
     index = project.site_dir / "search.json"
 
-    if index.is_file():
-        entries: dict[str, tuple[str | None, list[str]]] = {}
+    if not index.is_file():
+        return {}
 
-        for item in json.loads(index.read_text(encoding="utf-8")).get("items", []):
-            location = str(item.get("location", ""))
+    entries: dict[str, _Entry] = {}
 
-            if "#" in location or location in entries:
-                continue
+    for item in json.loads(index.read_text(encoding="utf-8")).get("items", []):
+        location = str(item.get("location", ""))
 
-            path = [str(title) for title in item.get("path") or []]
-            entries[location] = (item.get("title"), path[:-1])
+        if "#" in location or location in entries:
+            continue
 
-        return entries
+        path = [str(title) for title in item.get("path") or []]
+        entries[location] = _Entry(title=path[-1] if path else None, sections=path[:-1])
 
-    pattern = "index.html" if project.use_directory_urls else "*.html"
-
-    return {
-        _url(
-            file.relative_to(project.site_dir).as_posix(), project.use_directory_urls
-        ): (
-            None,
-            [],
-        )
-        for file in sorted(project.site_dir.rglob(pattern))
-        if file.name != "404.html"
-    }
+    return entries
 
 
-def _url(dest_uri: str, use_directory_urls: bool) -> str:
-    """The URL of a built page from its HTML file (`a/index.html` is `a/` with
-    directory URLs)."""
+def _heading(html: str) -> str | None:
+    """The first heading of a built page (Zensical gives pages without one a heading
+    made of their title)."""
 
-    if use_directory_urls and (
-        dest_uri == "index.html" or dest_uri.endswith("/index.html")
-    ):
-        return dest_uri[: -len("index.html")]
+    found = headings(HtmlDocument(html).body, identify=True)
 
-    return dest_uri
+    return next((heading.title for heading in found if heading.level == 1), None)
 
 
 def _front_matter(project: Project, src_uri: str) -> dict[str, Any]:
@@ -326,9 +395,11 @@ def _chain(built: list[BuiltPage]) -> list[BuiltPage]:
     links: dict[str, dict[str, str]] = {}
 
     for page in built:
-        head = page.html[: page.html.find("</head>")]
+        relations = head(page.html).links
         links[page.url] = {
-            rel.lower(): _resolve(href, page.url) for rel, href in LINK.findall(head)
+            rel: _resolve(relations[rel], page.url)
+            for rel in ("prev", "next")
+            if rel in relations
         }
 
     starts = [
@@ -361,10 +432,10 @@ def _sectioned(chain: list[BuiltPage]) -> list[NavNode]:
 
     nav: list[NavNode] = []
 
-    for page in chain:
+    for page, sections in zip(chain, _sections(chain), strict=True):
         nodes = nav
 
-        for title in page.sections:
+        for title in sections:
             section = nodes[-1] if nodes else None
 
             if (
@@ -380,3 +451,36 @@ def _sectioned(chain: list[BuiltPage]) -> list[NavNode]:
         nodes.append(NavNode(title=page.title or "", document=page.file.src_uri))
 
     return nav
+
+
+def _sections(chain: list[BuiltPage]) -> list[list[str]]:
+    """The sections holding pages in order: the ones the search index gives, else the
+    ones shared by the closest pages it knows before and after (the pages of a section
+    follow each other, so sections stay in one piece)."""
+
+    found: list[list[str]] = []
+    unknown: list[int] = []
+    previous: list[str] = []
+
+    for page in chain:
+        if page.sections is None:
+            unknown.append(len(found))
+            found.append([])
+            continue
+
+        for index in unknown:
+            found[index] = _shared(previous, page.sections)
+
+        unknown.clear()
+        found.append(page.sections)
+        previous = page.sections
+
+    return found
+
+
+def _shared(first: list[str], second: list[str]) -> list[str]:
+    """The sections holding two pages, from the outermost."""
+
+    same = takewhile(lambda pair: pair[0] == pair[1], zip(first, second, strict=False))
+
+    return [title for title, _ in same]

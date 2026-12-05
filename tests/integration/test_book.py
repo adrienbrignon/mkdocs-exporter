@@ -8,6 +8,7 @@ from mkdocs.exceptions import Abort
 
 from mkdocs_exporter.core.books import printer
 from mkdocs_exporter.core.books.assembly import reuse
+from mkdocs_exporter.core.html import HtmlDocument
 from tests.conftest import BOOK_BUTTON, Project, Site, single_book
 from tests.support.pdf import OutlineItem, PdfDocument
 
@@ -248,6 +249,27 @@ def test_book_buttons_link_to_the_first_book_of_the_page(project: Project) -> No
     assert 'download="The guide.pdf"' in guide
     assert 'href="pdf/all.pdf"' in home
     assert site.pdfs().count("guide.pdf") == 1
+
+
+def test_preset_buttons(project: Project) -> None:
+    """Built-in buttons download the page's document or its first book, or open them
+    in a new tab."""
+
+    presets = ["download", "view", "download-book", "view-book"]
+    site = project.build(exporter={"buttons": [{"preset": name} for name in presets]})
+    html = HtmlDocument(site.html("guide/intro/index.html"))
+    buttons = {
+        str(link["title"]): [link.get(key) for key in ("href", "download", "target")]
+        for link in html.select("a.md-content__button")
+        if link.find("svg") is not None
+    }
+
+    assert buttons == {
+        "Download as PDF": ["index.pdf", "Introduction.pdf", None],
+        "View as PDF": ["index.pdf", None, "_blank"],
+        "Download the book": ["../../combined.pdf", "Fixture.pdf", None],
+        "View the book": ["../../combined.pdf", None, "_blank"],
+    }
 
 
 def test_books_reuse_the_content_prepared_for_pages(
@@ -549,3 +571,36 @@ def test_themes_without_content_element(project: Project) -> None:
         assert page_of(combined, text) % 2 == 0, f"{text!r} isn't on an odd page"
 
     assert sum(text.count("SCRIPT-RAN") for text in combined.pages_text) == 1
+
+
+SKIP_LINK_THEME = """{% extends "base.html" %}
+{% block content %}<a id="__skip" tabindex="-1"></a>{{ super() }}{% endblock %}
+"""
+"""Material, with pages starting with an inline element (like Zensical's)."""
+
+
+def test_inline_content_does_not_get_a_page_of_its_own(project: Project) -> None:
+    """Inline content before the first heading doesn't start a blank page after the
+    front cover (#95)."""
+
+    project.write("overrides/main.html", SKIP_LINK_THEME)
+
+    site = project.build(
+        exporter=with_book(covers="front"),
+        theme={"name": "material", "font": False, "custom_dir": "overrides"},
+    )
+    combined = site.pdf("combined.pdf")
+    covers = combined.pages_containing("FRONT-COVER")
+    counters = [
+        text for text in combined.pages_text if re.fullmatch(r"\s*\d+ / \d+\s*", text)
+    ]
+
+    # The fixture's stylesheet prints the page number on every page: blank pages hold
+    # nothing else.
+    assert counters == []
+    assert len(covers) == 4
+
+    for cover, heading in zip(
+        covers, ["Home", "Introduction", "Advanced", "Reference"], strict=True
+    ):
+        assert heading in combined.pages_text[cover + 1], heading

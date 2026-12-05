@@ -38,6 +38,7 @@ ERROR   -  [mkdocs-exporter.pdf] Failed to render pages:
 - **Content drawn by scripts** (diagrams, charts...): scripts may need more time, use a [hook](../guide/styles-and-scripts.md#scripts) or `formats.pdf.browser.delay`.
 - **Collapsed or hidden content**: `<details>` blocks are opened, but content hidden by your theme's print styles stays hidden; override them in a [stylesheet](../guide/styles-and-scripts.md#stylesheets).
 - **Content cut off on the right**: content wider than the page (large tables, long lines of code...) is cut off, instead of shrinking every page of the document; make it fit in a [stylesheet](../guide/styles-and-scripts.md#stylesheets), e.g. `pre code { white-space: pre-wrap; }`.
+- **Right border of admonitions cut off**: with Material for MkDocs or the classic variant of Zensical, removing the side margins of the content (e.g. `.md-content__inner { margin: 0; padding: 0; }`) cuts off part of the right border of admonitions and collapsible blocks; keep a small margin on their right, e.g. `.md-typeset .admonition, .md-typeset details { margin-right: 0.1rem; }`.
 
 ## Getting more details
 

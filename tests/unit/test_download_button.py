@@ -37,6 +37,9 @@ def test_download_file_name_uses_the_page_title() -> None:
     assert download.download(page("", "index.pdf", title="Getting started")) == (
         "Getting started.pdf"
     )
+    assert download.download(page("guide/", "guide/index.pdf", title="")) == (
+        "index.pdf"
+    )
 
 
 def test_icon_can_be_overridden_by_the_page() -> None:

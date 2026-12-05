@@ -22,40 +22,78 @@ With Material for MkDocs, buttons are icons next to the theme's own buttons (`ic
 With the `readthedocs` theme and other themes, buttons are links showing their `title`, without icon.
 A `class` attribute replaces the theme's classes.
 
-## Adding a download button
+## Adding built-in buttons
 
-The following configuration excerpt will add a download button to pages that have a PDF document:
+Built-in buttons (`preset`) download the PDF document of the page, or open it in a new tab, and do the same for the first [book](books.md) including the page:
 
-```yaml
-plugins:
-  - exporter:
-      buttons:
-        - title: Download as PDF
-          icon: material-file-download-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.attributes
-```
+=== "`mkdocs.yml`"
 
-## Adding a button downloading a book
+    ```yaml
+    plugins:
+      - exporter:
+          buttons:
+            - preset: download
+            - preset: view
+            - preset: download-book
+            - preset: view-book
+    ```
 
-Pages that are part of a [book](books.md) can link to it.
-The following button downloads the first book including the page, named after the book's title (`metadata.title`, the site's name by default):
+=== "`zensical.toml`"
 
-```yaml
-plugins:
-  - exporter:
-      buttons:
-        - title: Download the documentation
-          icon: material-book-arrow-down-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.book.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.book.attributes
-```
+    ```toml
+    [[project.plugins.exporter.buttons]]
+    preset = "download"
 
-The books including a page are listed by `page.formats["pdf"]["books"]` (each with its `url`, relative to the website's root, and its `title`), for buttons of your own (see below).
+    [[project.plugins.exporter.buttons]]
+    preset = "view"
+
+    [[project.plugins.exporter.buttons]]
+    preset = "download-book"
+
+    [[project.plugins.exporter.buttons]]
+    preset = "view-book"
+    ```
+
+| Preset | Link | Title | Icon |
+|---|---|---|---|
+| `download` | Downloads the page's document, named after the page's title | Download as PDF | `material-file-download-outline` |
+| `view` | Opens the page's document in a new tab | View as PDF | `material-file-move-outline` |
+| `download-book` | Downloads the first book including the page, named after the book's title (`metadata.title`, the site's name by default) | Download the book | `material-book-arrow-down-outline` |
+| `view-book` | Opens the first book including the page in a new tab | View the book | `material-book-arrow-right-outline` |
+
+Pages without a PDF document don't get the buttons of their document, nor pages outside of books those of books.
+
+The options of a button replace those of its preset, and its `attributes` are added to the preset's (`null` removes one):
+
+=== "`mkdocs.yml`"
+
+    ```yaml
+    plugins:
+      - exporter:
+          buttons:
+            - preset: download-book
+              title: Download the documentation
+            - preset: view
+              attributes:
+                target: null # (1)!
+    ```
+
+    1. Opens the document in the same tab.
+
+=== "`zensical.toml`"
+
+    ```toml
+    [[project.plugins.exporter.buttons]]
+    preset = "download-book"
+    title = "Download the documentation"
+    ```
 
 ## Defining a dynamic button
 
-Like the download button above, any property of a button can be computed by a Python function, called with the page.
+Any option of a button can be computed by a Python function, called with the page.
+Built-in buttons use those of `mkdocs_exporter.formats.pdf.buttons.download` (the page's document) and `mkdocs_exporter.formats.pdf.buttons.book` (the first book including the page): `enabled`, `href`, `download` and `attributes`.
+The books including a page are listed by `page.formats["pdf"]["books"]` (each with its `url`, relative to the website's root, and its `title`).
+
 For instance, a button opening an issue about the page:
 
 === "`my_module/buttons.py`"
@@ -88,6 +126,7 @@ For instance, a button opening an issue about the page:
     ```
 
 The module has to be importable when MkDocs reads its configuration: install it, or build your website with `PYTHONPATH=.` (e.g. `PYTHONPATH=. mkdocs build`, or `$env:PYTHONPATH = "."` first in PowerShell) when it sits next to `mkdocs.yml`.
+With [Zensical](../how-to/zensical.md), Python functions can only be given in `mkdocs.yml`, and the module has to be importable by `mkdocs-exporter build` too.
 
 ## Adding buttons to a specific page
 

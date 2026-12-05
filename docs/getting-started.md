@@ -78,13 +78,10 @@ Readers can download the document of a page with a button at the top of the page
 plugins:
   - exporter:
       buttons:
-        - title: Download as PDF
-          icon: material-file-download-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.attributes
+        - preset: download
 ```
 
-See [Adding buttons to pages](guide/buttons.md) for other buttons (e.g. downloading a book).
+See [Adding buttons to pages](guide/buttons.md) for other buttons (e.g. opening the document, downloading a book).
 
 ## Making a book
 

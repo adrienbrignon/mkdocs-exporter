@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -37,8 +37,9 @@ class Project:
     options: Config
     """The exporter's options (`plugins: - exporter:` or `[project.plugins.exporter]`)."""
 
-    ignored: list[str] = field(default_factory=list)
-    """The options the command doesn't support (left out of `options`)."""
+    unresolved: list[str] = field(default_factory=list)
+    """The values of buttons the command can't resolve (e.g. Python objects of modules
+    that can't be imported): their buttons are left out of `options`."""
 
     @property
     def root(self) -> Path:
@@ -132,7 +133,20 @@ def load(config_file: Path | None = None) -> Project:
         raise ProjectError(f"Can't read '{path}': {error}") from error
 
     raw = dict(_plugins(settings).get("exporter") or {})
-    ignored = [key for key in ("buttons",) if raw.pop(key, None)]
+    unresolved: list[str] = []
+
+    if isinstance(raw.get("buttons"), list):
+        buttons = []
+
+        for button in raw["buttons"]:
+            values = list(_unresolved(button))
+            unresolved.extend(values)
+
+            if not values:
+                buttons.append(button)
+
+        raw["buttons"] = buttons
+
     options = Config(config_file_path=str(path))
     options.load_dict(raw)
     failed, warnings = options.validate()
@@ -144,7 +158,7 @@ def load(config_file: Path | None = None) -> Project:
         )
 
     return Project(
-        config_file=path, settings=settings, options=options, ignored=ignored
+        config_file=path, settings=settings, options=options, unresolved=unresolved
     )
 
 
@@ -169,6 +183,19 @@ def _read(path: Path) -> dict[str, Any]:
 class Unresolved(str):
     """A value of a configuration file the command can't resolve (e.g. a Python object
     of a package that isn't installed): it keeps its tag and value."""
+
+
+def _unresolved(value: Any) -> Iterator[Unresolved]:
+    """The values of a setting the command can't resolve (see `Unresolved`)."""
+
+    if isinstance(value, Unresolved):
+        yield value
+    elif isinstance(value, Mapping):
+        for item in value.values():
+            yield from _unresolved(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _unresolved(item)
 
 
 class _Loader(get_yaml_loader()):  # type: ignore[misc]

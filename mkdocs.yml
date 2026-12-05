@@ -53,7 +53,6 @@ plugins:
         python:
           inventories:
             - https://docs.python.org/3/objects.inv
-            - https://installer.readthedocs.io/en/stable/objects.inv
           options:
             show_bases: false
             show_source: false
@@ -63,7 +62,7 @@ plugins:
             members_order: source
   - search:
       lang: en
-  - awesome-pages
+  - awesome-nav
   - macros:
       include_dir: .
       modules:
@@ -85,8 +84,6 @@ plugins:
         'samples/diagrams.md': 'examples/content/diagrams.md'
         'samples/mathematics.md': 'examples/content/mathematics.md'
         'samples/multimedia.md': 'examples/content/multimedia.md'
-  - minify:
-      minify_html: true
   - social:
       cards_layout_options:
         background_color: '#EA2027'
@@ -118,20 +115,10 @@ plugins:
               toc:
                 enabled: true
       buttons:
-        - title: View as PDF
-          icon: material-file-move-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled
-          attributes:
-            target: _blank
-            href: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.href
-        - title: Download as PDF
-          icon: material-file-download-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.download.attributes
-        - title: Download the documentation
-          icon: material-book-arrow-down-outline
-          enabled: !!python/name:mkdocs_exporter.formats.pdf.buttons.book.enabled
-          attributes: !!python/name:mkdocs_exporter.formats.pdf.buttons.book.attributes
+        - preset: view
+        - preset: download
+        - preset: download-book
+          title: Download the documentation
 
 markdown_extensions:
   - toc:
@@ -147,9 +134,6 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
-  - mdx_truly_sane_lists:
-      truly_sane: true
-      nested_indent: 2
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
@@ -158,11 +142,3 @@ markdown_extensions:
 
 extra_css:
   - assets/stylesheets/custom.css
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/katex.min.css
-
-extra_javascript:
-  - assets/scripts/katex.js
-  - assets/scripts/mathjax.js
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/katex.min.js
-  - https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.19.1/contrib/auto-render.min.js
-  - https://cdnjs.cloudflare.com/ajax/libs/mathjax/4.1.3/tex-mml-chtml.min.js

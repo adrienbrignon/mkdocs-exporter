@@ -1,3 +1,4 @@
+import posixpath
 from typing import Any
 
 from mkdocs.utils import get_relative_url
@@ -18,9 +19,12 @@ def href(page: Page, **kwargs: Any) -> str:
 
 
 def download(page: Page, **kwargs: Any) -> str:
-    """The name of the downloaded file."""
+    """The name of the downloaded file: the page's title (else the document's)."""
 
-    return page.title + ".pdf"
+    if page.title:
+        return page.title + ".pdf"
+
+    return posixpath.basename(page.formats["pdf"]["url"])
 
 
 def attributes(page: Page, **kwargs: Any) -> dict[str, str]:

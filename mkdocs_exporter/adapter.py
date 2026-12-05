@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 from typing import Any, Protocol
@@ -13,8 +13,10 @@ from mkdocs.structure.pages import Page
 from mkdocs_exporter.core.books import Book, NavNode
 from mkdocs_exporter.core.browser import Browser
 from mkdocs_exporter.core.document import Document
+from mkdocs_exporter.core.html import HtmlDocument
 from mkdocs_exporter.core.margins import Margins
 from mkdocs_exporter.core.renderer import RenderOptions
+from mkdocs_exporter.core.themes import Theme
 from mkdocs_exporter.core.toc import TocOptions
 from mkdocs_exporter.formats.pdf.config import (
     BookConfig,
@@ -23,6 +25,7 @@ from mkdocs_exporter.formats.pdf.config import (
 )
 from mkdocs_exporter.formats.pdf.config import Config as PdfConfig
 from mkdocs_exporter.front_matter import PageOptions
+from mkdocs_exporter.helpers import resolve
 
 
 @dataclass
@@ -158,6 +161,32 @@ def metadata(page: PageLike, website: Website) -> dict[str, str]:
         }.items()
         if value
     }
+
+
+def buttons(configured: Iterable[Mapping[str, Any]], page: Any) -> list[dict[str, Any]]:
+    """The enabled buttons of a page (see `mkdocs_exporter.page.Page`), their
+    callables called with it."""
+
+    return [
+        resolve(dict(button), page=page)
+        for button in configured
+        if resolve(button.get("enabled", True), page=page)
+    ]
+
+
+def add_buttons(
+    html: HtmlDocument, theme: Theme, buttons: Iterable[Mapping[str, Any]]
+) -> None:
+    """Adds buttons (see `buttons`) at the top of a page's content."""
+
+    for button in buttons:
+        attributes = {
+            str(key): str(value)
+            for key, value in (button.get("attributes") or {}).items()
+            if value is not None
+        }
+
+        theme.button(html, str(button["title"]), str(button["icon"]), attributes)
 
 
 def navigation(items: Sequence[Any]) -> list[NavNode]:

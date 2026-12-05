@@ -1,2 +1,56 @@
+[settings]
+lockfile = true
+minimum_release_age = "24h"
+
 [tools]
 actionlint = "latest"
+
+[tasks.install]
+description = "Install the dependencies"
+run = "uv sync"
+
+[tasks.browser]
+description = "Install Chromium (--with-deps installs its system dependencies too, as root)"
+run = "uv run playwright install --only-shell chromium"
+
+[tasks.lint]
+description = "Lint the code and the workflows"
+run = ["uv run ruff format --check", "actionlint", "uv run ruff check"]
+
+[tasks.format]
+description = "Fix lint errors and format the code"
+run = ["uv run ruff check --fix", "uv run ruff format"]
+
+[tasks.typecheck]
+description = "Type check the code"
+run = "uv run mypy"
+
+[tasks.test]
+description = "Run the tests in parallel"
+run = "uv run pytest -n auto --dist loadscope"
+
+[tasks.check]
+description = "Lint, type check and test"
+depends = ["lint", "typecheck", "test"]
+
+[tasks."docs:build"]
+description = "Build the documentation (PDF=false or BOOKS=false to speed it up)"
+env = { MKDOCS_EXPORTER_PDF = "{{ get_env(name='PDF', default='true') }}", MKDOCS_EXPORTER_BOOKS = "{{ get_env(name='BOOKS', default='true') }}" }
+run = "uv run properdocs build -f mkdocs.yml"
+
+[tasks."docs:serve"]
+description = "Serve the documentation (PDF=false or BOOKS=false to speed it up)"
+env = { MKDOCS_EXPORTER_PDF = "{{ get_env(name='PDF', default='true') }}", MKDOCS_EXPORTER_BOOKS = "{{ get_env(name='BOOKS', default='true') }}" }
+run = "uv run properdocs serve -f mkdocs.yml"
+
+[tasks.examples]
+description = "Build the examples and their previews (needs pdftoppm, from Poppler)"
+run = "uv run python examples/build.py"
+
+[tasks.dist]
+description = "Build the distributions"
+run = "uv build"
+
+[tasks.clean]
+description = "Remove the build outputs and caches"
+run = "rm -rf dist site .pytest_cache .mypy_cache .ruff_cache"

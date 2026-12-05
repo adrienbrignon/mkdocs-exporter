@@ -64,8 +64,7 @@ dev = [
     "zensical>=0.1.1",
 ]
 docs = [
-    "mdx-truly-sane-lists>=1.3",
-    "mkdocs-awesome-pages-plugin>=2.10",
+    "mkdocs-awesome-nav>=3.3",
     "mkdocs-git-committers-plugin-2>=2.5",
     "mkdocs-git-revision-date-localized-plugin>=1.4",
     "mkdocs-macros-plugin>=1.3",
@@ -79,6 +78,7 @@ docs = [
 
 [tool.uv]
 default-groups = ["dev", "docs"]
+exclude-newer = "24 hours"
 
 [tool.hatch.build.targets.wheel]
 packages = ["mkdocs_exporter"]
