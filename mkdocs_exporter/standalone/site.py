@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
 
+from bs4 import BeautifulSoup, SoupStrainer, Tag
 from mkdocs.utils.meta import get_data
 from mkdocs.utils.yaml import yaml_load
 
@@ -17,15 +18,8 @@ from mkdocs_exporter.standalone.project import Project, ProjectError
 
 logger = Logger("pdf")
 
-GENERATOR = re.compile(
-    r"""<meta\s+name=["']generator["']\s+content=["']([^"']*)["']""", re.IGNORECASE
-)
-"""The generator of a built page (e.g. `zensical-0.1.1`)."""
-
-LINK = re.compile(
-    r"""<link\s+rel=["'](prev|next)["']\s+href=["']([^"']*)["']""", re.IGNORECASE
-)
-"""The links of a built page to the previous and next pages of the navigation."""
+HEAD_END = re.compile(r"</head\s*>|<body[\s>]", re.IGNORECASE)
+"""The end of a page's head (minified pages may omit `</head>`)."""
 
 ORIGIN = "http://mkdocs-exporter.invalid/"
 """A placeholder origin to resolve the links between pages with."""
@@ -85,12 +79,51 @@ def dest_uri(url: str) -> str:
     return url + "index.html" if not url or url.endswith("/") else url
 
 
+def head_elements(html: str) -> list[Tag]:
+    """The `<link>` and `<meta>` elements of a built page's head.
+
+    Read with an HTML parser: minified pages (`minify_html`) leave attributes
+    unquoted and in any order (`<link rel=next href=../b/>`).
+    """
+
+    end = HEAD_END.search(html)
+    soup = BeautifulSoup(
+        html[: end.start()] if end else html,
+        "lxml",
+        parse_only=SoupStrainer(["link", "meta"]),
+    )
+
+    return soup.find_all(["link", "meta"])
+
+
 def generator(html: str) -> str | None:
-    """The generator of a built page, as its `<meta name="generator">` tells."""
+    """The generator of a built page (e.g. `zensical-0.1.1`), as its
+    `<meta name="generator">` tells."""
 
-    match = GENERATOR.search(html)
+    for element in head_elements(html):
+        name = str(element.get("name", "")).lower()
 
-    return match.group(1) if match else None
+        if element.name == "meta" and name == "generator":
+            return str(element.get("content", ""))
+
+    return None
+
+
+def page_links(html: str) -> dict[str, str]:
+    """The links of a built page to the previous and next pages of the navigation
+    (`<link rel="prev">`, `<link rel="next">`), by relation."""
+
+    found: dict[str, str] = {}
+
+    for element in head_elements(html):
+        if element.name != "link" or element.get("href") is None:
+            continue
+
+        for rel in element.get_attribute_list("rel"):
+            if rel and rel.lower() in ("prev", "next"):
+                found.setdefault(rel.lower(), str(element["href"]))
+
+    return found
 
 
 def pages(project: Project) -> list[BuiltPage]:
@@ -326,9 +359,8 @@ def _chain(built: list[BuiltPage]) -> list[BuiltPage]:
     links: dict[str, dict[str, str]] = {}
 
     for page in built:
-        head = page.html[: page.html.find("</head>")]
         links[page.url] = {
-            rel.lower(): _resolve(href, page.url) for rel, href in LINK.findall(head)
+            rel: _resolve(href, page.url) for rel, href in page_links(page.html).items()
         }
 
     starts = [

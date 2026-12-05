@@ -68,6 +68,28 @@ def test_pages_follow_their_next_links() -> None:
     assert [p.url for p in site._chain(pages)] == ["", "guide/b/", "guide/a/"]
 
 
+def test_head_of_minified_pages() -> None:
+    """Minified pages may omit `</head>`: links of the body aren't the page's."""
+
+    html = "<HEAD><link rel=prev href=../></HEAD><body><link rel=next href=b/>"
+
+    assert site.page_links(html) == {"prev": "../"}
+    assert site.page_links(
+        "<head><link rel=next href=a/><body><link rel=prev href=b/>"
+    ) == {"next": "a/"}
+
+
+def test_links_of_minified_pages() -> None:
+    """Minified pages leave attributes unquoted, in any order (`minify_html`)."""
+
+    first, second = page(""), page("a/")
+    first.html = "<html><head><link href=./a/ rel=next><title>A</title><body>"
+    second.html = "<!doctype html><html lang=en><head><link rel=prev href=../></head>"
+
+    assert [p.url for p in site._chain([second, first])] == ["", "a/"]
+    assert site.page_links('<link rel="stylesheet next" href="x/">') == {"next": "x/"}
+
+
 def test_links_going_round_in_circles_stop() -> None:
     pages = [page("", next="a/"), page("a/", prev="../", next="../")]
 
@@ -111,6 +133,13 @@ def test_websites_built_by_mkdocs_are_refused() -> None:
 
     built.html = GENERATOR
     site._check_generator([built])
+
+
+def test_generator_of_minified_pages() -> None:
+    html = "<head><meta content=zensical-0.1.4 name=generator></head><body>"
+
+    assert site.generator(html) == "zensical-0.1.4"
+    assert site.generator("<head><meta charset=utf-8></head>") is None
 
 
 def test_pages_of_a_built_website(tmp_path: Path, exporter_logs) -> None:
