@@ -571,3 +571,26 @@ def test_themes_without_content_element(project: Project) -> None:
         assert page_of(combined, text) % 2 == 0, f"{text!r} isn't on an odd page"
 
     assert sum(text.count("SCRIPT-RAN") for text in combined.pages_text) == 1
+
+
+SKIP_LINK_THEME = """{% extends "base.html" %}
+{% block content %}<a id="__skip" tabindex="-1"></a>{{ super() }}{% endblock %}
+"""
+"""Material, with pages starting with an inline element (like Zensical's)."""
+
+
+def test_inline_content_does_not_get_a_page_of_its_own(project: Project) -> None:
+    """Inline content before the first heading doesn't start a blank page after the
+    front cover (#95)."""
+
+    project.write("overrides/main.html", SKIP_LINK_THEME)
+
+    site = project.build(
+        exporter=with_book(covers="front"),
+        theme={"name": "material", "font": False, "custom_dir": "overrides"},
+    )
+    combined = site.pdf("combined.pdf")
+    covers = combined.pages_containing("FRONT-COVER")
+
+    assert len(covers) == 4
+    assert [i for i, text in enumerate(combined.pages_text) if not text.strip()] == []
