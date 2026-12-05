@@ -144,10 +144,8 @@ Design decisions backed by measurements (don't revert them without measuring aga
   CORS, fetches).
 - **Native printing, no Paged.js**: about 2.4x faster per page than Paged.js; missing
   features (running heads, TOC page numbers) are rebuilt from a measuring print.
-- **Hide theme chrome with CSS**: removing it from the DOM breaks the theme's scripts. Exceptions:
-  `Theme.removed` (Material's search box, whose index would otherwise be loaded by every page; Zensical's
-  skip link target, an inline element starting the content: in books, it would get a page of its own after
-  covers, named pages only applying to element boxes).
+- **Hide theme chrome with CSS**: removing it from the DOM breaks the theme's scripts. Exception:
+  `Theme.removed` (Material's search box, whose index would otherwise be loaded by every page).
 - **Prepare pages on the event loop**, not in a thread: BeautifulSoup work waits for the GIL in a thread
   (about 5x slower at concurrency 4). Preparing pages is now the main cost of a build.
 - **Chromium shrinks every page** when anything overflows horizontally or when flex containers start on a

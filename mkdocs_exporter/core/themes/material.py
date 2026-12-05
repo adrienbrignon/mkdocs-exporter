@@ -25,10 +25,7 @@ class MaterialTheme(Theme):
     )
     # Without its search box, Material doesn't load the search index in every document
     # (the index grows with the website: loading it in every page is quadratic).
-    # Zensical starts the content with the target of its "skip to content" link: in
-    # books, this inline element would get a page of its own after covers (named pages
-    # only apply to element boxes, see `books.styles.structure`).
-    removed = ('[data-md-component="search"]', "#__skip")
+    removed = ('[data-md-component="search"]',)
     content = "article.md-content__inner"
     stylesheet = "material.css"
     script = "material.js"
