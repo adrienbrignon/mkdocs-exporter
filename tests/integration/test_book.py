@@ -591,6 +591,16 @@ def test_inline_content_does_not_get_a_page_of_its_own(project: Project) -> None
     )
     combined = site.pdf("combined.pdf")
     covers = combined.pages_containing("FRONT-COVER")
+    counters = [
+        text for text in combined.pages_text if re.fullmatch(r"\s*\d+ / \d+\s*", text)
+    ]
 
+    # The fixture's stylesheet prints the page number on every page: blank pages hold
+    # nothing else.
+    assert counters == []
     assert len(covers) == 4
-    assert [i for i, text in enumerate(combined.pages_text) if not text.strip()] == []
+
+    for cover, heading in zip(
+        covers, ["Home", "Introduction", "Advanced", "Reference"], strict=True
+    ):
+        assert heading in combined.pages_text[cover + 1], heading
